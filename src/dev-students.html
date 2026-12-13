@@ -52,7 +52,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
     csel.value = COURSE_ID; csel.disabled = false;
     csel.addEventListener('change', () => go({ courseid: csel.value }, ['studentid', 'ch', 'stage', 'stages']));
     // the course's students; another student opens the page afresh (the game asks the backend once, as the page opens)
-    const all = users.filter((u) => u.role === 'student'), students = all.filter((u) => +u.course_id === COURSE_ID);
+    const all = users.filter((u) => u.role === 'student'), students = all.filter((u) => u.course_id == null || +u.course_id === COURSE_ID);   // (the backend now gives students no course)
     sel.replaceChildren(new Option(students.length ? 'None' : 'None on this course', ''));
     students.forEach((u) => sel.add(new Option(`${u.name}${u.instrument_name ? ` (${u.instrument_name})` : ''}`, u.id))); sel.disabled = !students.length;
     sel.addEventListener('change', () => go({ studentid: sel.value }, ['stage', 'stages']));
@@ -60,7 +60,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
     const u = all.find((x) => String(x.id) === id);
     if (!u) { say(`The backend has no student ${id}, so this page plays without one.`, true); return; }
     // a student of another course: open their course
-    if (+u.course_id !== COURSE_ID) { go({ courseid: u.course_id }, ['stage', 'stages']); return new Promise(() => {}); }
+    if (u.course_id != null && +u.course_id !== COURSE_ID) { go({ courseid: u.course_id }, ['stage', 'stages']); return new Promise(() => {}); }
     sel.value = u.id; BACKEND.student = u; BACKEND.studentId = u.id; say(`id ${u.id}`); reset.hidden = !q.has('ch');
   }).catch((err) => {
     console.error('Test students:', err); sel.replaceChildren(new Option('Unavailable', '')); csel.replaceChildren(new Option(`Course ${COURSE_ID}`, ''));

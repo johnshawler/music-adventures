@@ -12,7 +12,8 @@
 //   LINK.levelTypes()     the question types this chapter's level offers (the student's course, else COURSE), or null
 //   LINK.session()        the student's course structure, this chapter's level and the saved playthrough, or null (once per page)
 //   LINK.questions(counts, instId) a new question set for this chapter's level: the student's, or with no student COURSE's
-//                         for the instrument with backend id instId (the backend takes a request with no student_id)
+//                         for the instrument with backend id instId (none: the course's default); .instrument is the one
+//                         the backend actually used
 //   LINK.save(state, progress, answer)   one answer with the climb's checkpoint and the level's snapshot, saved in order
 //   LINK.reset()          delete the saved playthrough (learning history stays)
 // Each step is told to the page as a 'backend' event: { text, bad }.
@@ -38,8 +39,9 @@ const LINK = (() => {
       try { await b.ready; } catch (e) { return null; }
       const s = b.student;
       if (!s) return null;
-      if (s.course_id == null || s.instrument_id == null) { tell(`${s.name} has no course or instrument, so this climb follows the page's course and saves nothing.`, true); return null; }
-      who = s; ctx = { student_id: +s.id, frontend: FRONTEND, course_id: +s.course_id, instrument_id: +s.instrument_id };
+      // the student plays the page's course (the backend no longer gives a student a course; if it does, theirs), on their
+      // instrument, or with none the course's default (the backend picks it when instrument_id is left out)
+      who = s; ctx = Object.assign({ student_id: +s.id, frontend: FRONTEND, course_id: s.course_id != null ? +s.course_id : COURSE }, s.instrument_id != null ? { instrument_id: +s.instrument_id } : {});
       let data;
       // (if the lookup fails the climb goes on without the student's playthrough: the backend's questions for their instrument, nothing saved)
       try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}), so this climb saves nothing.`, true); return null; }
@@ -72,7 +74,7 @@ const LINK = (() => {
   let infoP = null;
   function courseInfo() {
     return infoP || (infoP = (async () => {
-      const s = await session(), id = s ? +s.student.course_id : COURSE;
+      const s = await session(), id = s ? +s.course.course_id : COURSE;
       try { const list = await call('courses.php'); return (Array.isArray(list) ? list : []).find((c) => c && +c.id === id) || null; }
       catch (err) { console.error('Backend course list:', err); return null; }
     })());
@@ -84,11 +86,14 @@ const LINK = (() => {
   }
 
   async function questions(counts, instId) {
-    const body = ctx ? { student_id: ctx.student_id, course_id: ctx.course_id, instrument_id: ctx.instrument_id, level: CH.n, counts }
-      : Object.assign({ course_id: COURSE, level: CH.n, counts }, instId ? { instrument_id: instId } : {});
+    // (mode 'level': the questions for this chapter's level; the backend also has an 'adaptive' mode)
+    const id = ctx ? ctx.instrument_id : instId;
+    const body = Object.assign(ctx ? { student_id: ctx.student_id, course_id: ctx.course_id } : { course_id: COURSE }, { mode: 'level', level: CH.n, counts }, id ? { instrument_id: id } : {});
     const data = await call('questions.php', body);
     if (!Array.isArray(data.questions)) throw new Error('The backend sent no questions.');
-    return data.questions.map((q) => (q && q.activity ? Object.assign(q, { activity: qtype(q.activity) }) : q));
+    const qs = data.questions.map((q) => (q && q.activity ? Object.assign(q, { activity: qtype(q.activity) }) : q));
+    qs.instrument = data.effective_instrument_id ?? null;   // the instrument the backend chose them for (its course default if instId was absent or not on the course)
+    return qs;
   }
 
   // Saves go one at a time, each with the revision the last one returned. When a save fails or its answer is lost, the saved

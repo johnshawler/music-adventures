@@ -4,7 +4,10 @@
 // ?courseid=<n> picks the course, by its id on the backend (Band 1 is 1, Orchestra 1 is 2, Theory 1 is 5); Band 1 when absent.
 // The backend's course structure decides how many chapters it has and which games each plays (src/backend.js, src/stages.js),
 // and its course list which instruments it offers. Every course climbs the same twelve landmarks, in order.
-const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : 1;
+// With no student, a page plays ?courseid=, else DEFAULT_COURSE_ID, on that course's default instrument (the backend's
+// default_instrument_id for it, src/realm-play.js); the instrument menu can change it.
+const DEFAULT_COURSE_ID = 1;   // Band 1
+const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;

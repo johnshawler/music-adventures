@@ -119,7 +119,7 @@ function createGame(E) {
   // level (Key Signatures has no backend type), one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
-  const BK = { on: false, anon: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
+  const BK = { on: false, anon: false, noInst: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
   const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols'];   // the backend's question type for each game, in GAMES order (Key Signatures makes its own)
   const SEQ = [null, 'finger', 'write', 'read', 'terms'];
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
@@ -212,7 +212,7 @@ function createGame(E) {
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
     const need = (g) => (posOf(g) >= 0 ? roundsOf(g) : 0), lists = GAMES.map(() => []);
-    const instId = +Object.keys(INST_ID).find((id) => INST_ID[id] === st.inst.key) || null;
+    const instId = BK.noInst ? null : +Object.keys(INST_ID).find((id) => INST_ID[id] === st.inst.key) || null;
     for (let tries = 0; tries < 3; tries++) {
       const counts = {}; KINDS.forEach((k, g) => { const n = need(g) - lists[g].length; if (n > 0 && BK.types.includes(k)) counts[k] = n; });
       if (!Object.keys(counts).length) break;
@@ -220,15 +220,28 @@ function createGame(E) {
       try { qs = await LINK.questions(counts, instId); }
       catch (err) { console.error('Backend questions:', err); if (my === BK.asks) holdOn(`The backend sent no questions (${err.message}).`, 'Reload the page to try again.'); return; }
       if (my !== BK.asks) return;
+      // the backend may answer for another instrument (its course default, if ours is not on the course): play that one
+      if (instId && qs.instrument != null && qs.instrument !== instId) {
+        const other = INST.find((i) => i.key === INST_ID[qs.instrument]);
+        if (!other) { holdOn(`The backend sent questions for another instrument (id ${qs.instrument}), which this game doesn't have.`, ''); return; }
+        st.inst = other; dispatchEvent(new CustomEvent('instrumentset', { detail: other.key })); if (G.mode === 'title') toTitle();
+        LINK.tell(`The backend's questions are for ${other.name}, so the climb uses ${other.name}.`); return fetchSet();
+      }
       KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); } }));
     }
     const short = PLAYED.filter((g) => lists[g].length < need(g));
     if (short.length) { holdOn(`The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
     BK.qs = lists;
-    LINK.tell(`All ${NS} islands have questions from the backend (level ${CH.n}, ${st.inst.name}).`);
+    LINK.tell(`All ${NS} islands have questions from the backend (level ${CH.n}${BK.noInst ? '' : ', ' + st.inst.name}).`);
   }
   // the student's own instrument, by name
   const instFor = (name, id) => INST.find((i) => i.key === INST_ID[id]) || INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
+  // the course's default instrument (the backend's default_instrument_id), or null; notes whether the course needs one at all
+  async function courseDefault() {
+    const info = await LINK.courseInfo().catch(() => null);
+    BK.noInst = !!info && !+info.requires_instrument;
+    return (info && INST.find((i) => i.key === INST_ID[info.default_instrument_id])) || null;
+  }
   LINK.session().then(async (s) => {
     if (!s) {
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;
@@ -238,12 +251,18 @@ function createGame(E) {
       const own = want && instFor(want.instrument_name || '', want.instrument_id);
       if (own) { st.inst = own; window.STUDENT_INST = own.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: own.key })); if (G.mode === 'title') toTitle(); }
       if (!Array.isArray(types)) { holdOn(`The backend did not say what level ${CH.n} plays.`, 'Reload the page to try again.'); return; }
+      // with no student: the course's default instrument (the menu can change it); none for a course that needs no instrument
+      if (!want) {
+        const def = await courseDefault();
+        if (def && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
+      }
       BK.on = true; BK.anon = true; BK.types = types; fetchSet();
-      if (!want) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}, ${st.inst.name}, level ${CH.n}. Answers are not saved.`);
+      if (!want) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}. Answers are not saved.`);
       return;
     }
-    const inst = instFor(s.student.instrument_name || '', s.student.instrument_id);
-    if (!inst) { holdOn(`The game has no ${s.student.instrument_name}, ${s.student.name}'s instrument,`, 'so it has no questions to play.'); return; }
+    // the student's instrument, or with none the course's default
+    const inst = s.student.instrument_id == null && !s.student.instrument_name ? await courseDefault() : instFor(s.student.instrument_name || '', s.student.instrument_id);
+    if (!inst) { holdOn(s.student.instrument_name ? `The game has no ${s.student.instrument_name}, ${s.student.name}'s instrument,` : `${s.student.name} has no instrument and the course names no default,`, 'so it has no questions to play.'); return; }
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
