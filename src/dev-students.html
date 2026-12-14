@@ -6,7 +6,7 @@
 .stage, .bar { width: min(100%, calc((100vh - 142px) * 16 / 9)); }
 </style>
 <script>
-// The backend: its address comes from its guide (LINK.api() in src/backend.js), read as the page loads. student is the chosen test student as the backend lists them
+// LINK.api() supplies BACKEND_URL from src/backend.js. student is the chosen test student as the backend lists them
 // ({ id, name, course_id, instrument_id, course_name, instrument_name }), null until one is chosen. With a student, each climb
 // takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js; the backend's guide is linked from docs/backend.md).
 // getPlan: how many stages a climb has and where it starts (see src/stages.js); null leaves it to the game or a saved climb.
@@ -43,7 +43,6 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
   const link = new Promise((res) => (window.LINK ? res(window.LINK) : addEventListener('linkready', () => res(window.LINK), { once: true })));
   let host = 'the backend';
   BACKEND.ready = link.then((L) => L.api()).then((api) => {
-    if (!api) throw new Error("the backend's guide could not be read");
     host = new URL(api).host; return Promise.all([get(api + 'courses.php'), get(api + 'users.php')]);
   }).then(([courses, users]) => {
     // the courses: choosing one opens its map, with no student
