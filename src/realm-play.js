@@ -212,7 +212,7 @@ function createGame(E) {
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
     const need = (g) => (posOf(g) >= 0 ? roundsOf(g) : 0), lists = GAMES.map(() => []);
-    const instId = BK.noInst ? null : +Object.keys(INST_ID).find((id) => INST_ID[id] === st.inst.key) || null;
+    const instId = BK.noInst ? null : instIdOf(st.inst);
     for (let tries = 0; tries < 3; tries++) {
       const counts = {}; KINDS.forEach((k, g) => { const n = need(g) - lists[g].length; if (n > 0 && BK.types.includes(k)) counts[k] = n; });
       if (!Object.keys(counts).length) break;
@@ -237,10 +237,21 @@ function createGame(E) {
   // the student's own instrument, by name
   const instFor = (name, id) => INST.find((i) => i.key === INST_ID[id]) || INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
   // the course's default instrument (the backend's default_instrument_id), or null; notes whether the course needs one at all
+  const instIdOf = (inst) => +Object.keys(INST_ID).find((id) => INST_ID[id] === inst.key) || null;   // its backend id
   async function courseDefault() {
     const info = await LINK.courseInfo().catch(() => null);
     BK.noInst = !!info && !+info.requires_instrument;
     return (info && INST.find((i) => i.key === INST_ID[info.default_instrument_id])) || null;
+  }
+  // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
+  async function anonLookup() {
+    const inst = st.inst, a = await LINK.anonymous(BK.noInst ? null : instIdOf(inst));
+    if (st.inst !== inst || G.mode !== 'title') return;
+    const rs = a && a.resume; BK.resume = null;
+    if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) {
+      BK.resume = rs; startAt = Math.max(0, rs.results.findIndex((r) => r == null));
+      LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
+    }
   }
   LINK.session().then(async (s) => {
     if (!s) {
@@ -257,7 +268,8 @@ function createGame(E) {
         if (def && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
       BK.on = true; BK.anon = true; BK.types = types; fetchSet();
-      if (!want) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}. Answers are not saved.`);
+      if (!want) anonLookup();
+      if (!want) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
       return;
     }
     // the student's instrument, or with none the course's default
@@ -1351,7 +1363,7 @@ function createGame(E) {
     toNext() { if (G.mode === 'play' && !st.fly) { st.events = []; st.sub = null; leaveStop(st.stop); } },
     // for checking a chapter's ending without climbing: jump to the top island and play the summit
     toSummit() { audio(); resetJourney(); st.stop = NS - 1; G.island = NS - 1; G.tau = hold(NS - 1); G.mode = 'play'; leaveStop(NS - 1); },
-    setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); if (BK.anon) fetchSet(); toTitle(); },   // (questions for the new instrument)
+    setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); if (BK.anon) { fetchSet(); if (!(window.BACKEND && window.BACKEND.student)) anonLookup(); } toTitle(); },   // (questions for the new instrument)
     get inst() { return st.inst; }, setSound, get sound() { return soundOn; }, st,
   };
 }

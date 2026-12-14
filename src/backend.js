@@ -24,14 +24,15 @@ const LINK = (() => {
   const B = () => window.BACKEND;
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const api = () => Promise.resolve(BACKEND_URL);
-  async function call(path, body) {
-    const base = await api();
-    const r = await fetch(base + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  // cred: send the backend's session cookie (an anonymous climb, LINK.anonymous)
+  async function call(path, body, cred = false) {
+    const base = await api(), opt = cred ? { credentials: 'include' } : {};
+    const r = await fetch(base + path, body ? Object.assign(opt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : opt);
     let data = null; try { data = await r.json(); } catch (e) {}
     if (!r.ok || !data || typeof data !== 'object') { const err = new Error((data && data.error) || `HTTP ${r.status}`); err.status = r.status; throw err; }
     return data;
   }
-  let who = null, ctx = null, pt = { id: null, revision: null }, levels = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
+  let who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
 
   function session() {
     return sess || (sess = (async () => {
@@ -45,21 +46,53 @@ const LINK = (() => {
       let data;
       // (if the lookup fails the climb goes on without the student's playthrough: the backend's questions for their instrument, nothing saved)
       try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}), so this climb saves nothing.`, true); return null; }
-      const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
-      numLevels = lv.length;
-      const level = lv.find((l) => l && l.level === CH.n);
-      if (!level || !Array.isArray(level.question_types)) { ctx = null; tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so this climb follows the page's course and saves nothing.`, true); return null; }
-      const p = data.playthrough;
-      if (p && Number.isSafeInteger(p.id) && Number.isSafeInteger(p.revision)) {
-        pt = { id: p.id, revision: p.revision };
-        ((p.summary && p.summary.levels) || []).forEach((l) => { if (l && Number.isSafeInteger(l.level)) levels[l.level] = !!l.complete; });
+      const a = adopt(data, s.name);
+      return a && Object.assign({ student: s }, a);
+    })());
+  }
+
+  // a lookup's answer: the course structure, this chapter's level, and the saved climb to pick up, if any; null if the course
+  // has no such level (and then nothing is saved)
+  function adopt(data, name) {
+    pt = { id: null, revision: null }; levels = {}; saves = 0;
+    const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
+    numLevels = lv.length;
+    const level = lv.find((l) => l && l.level === CH.n);
+    if (!level || !Array.isArray(level.question_types)) { ctx = null; tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so ${name ? 'this climb follows the page\'s course and' : 'this climb'} saves nothing.`, true); return null; }
+    const p = data.playthrough;
+    if (p && Number.isSafeInteger(p.id) && Number.isSafeInteger(p.revision)) {
+      pt = { id: p.id, revision: p.revision };
+      ((p.summary && p.summary.levels) || []).forEach((l) => { if (l && Number.isSafeInteger(l.level)) levels[l.level] = !!l.complete; });
+    }
+    // a saved climb this game can pick up: the same format, this chapter, unfinished
+    const st = p && p.state_version === STATE_VERSION && p.state && p.state.format === FORMAT ? p.state : null;
+    if (st && Number.isSafeInteger(st.saves)) saves = st.saves;
+    const resume = st && st.chapter === CH.n && Array.isArray(st.results) && st.results.some((r) => r == null) && st.results.some((r) => r != null) ? st : null;
+    if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
+    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
+  }
+
+  // No student: the backend keeps the climb in this browser's session (its TACHIKAWA_ANON cookie), keyed by course, frontend
+  // and instrument, so these calls send the cookie (credentials). Until the backend allows that for this site (it must name
+  // the site in Access-Control-Allow-Origin, send Access-Control-Allow-Credentials: true, and mark the cookie
+  // SameSite=None; Secure), the lookup fails and the climb saves nothing.
+  //   LINK.anonymous(instId)  look up the anonymous climb for this course and instrument (backend id; none: the course's
+  //                           default) and save to it from now on: { course, level, types, playthrough, resume }, or null
+  const anonP = {};
+  function anonymous(instId) {
+    const key = String(instId || '');
+    return anonP[key] || (anonP[key] = (async () => {
+      const c = Object.assign({ frontend: FRONTEND, course_id: COURSE }, instId ? { instrument_id: +instId } : {});
+      let data;
+      try { data = await call('playthrough.php?' + new URLSearchParams(c), null, true); }
+      catch (err) {
+        console.warn('Anonymous lookup:', err); delete anonP[key]; ctx = null; anon = false;
+        tell(`This browser's progress can't be saved (${err.message}): the backend doesn't yet accept this site's session cookie.`, true);
+        return null;
       }
-      // a saved climb this game can pick up: the same format, this chapter, unfinished
-      const st = p && p.state_version === STATE_VERSION && p.state && p.state.format === FORMAT ? p.state : null;
-      if (st && Number.isSafeInteger(st.saves)) saves = st.saves;
-      const resume = st && st.chapter === CH.n && Array.isArray(st.results) && st.results.some((r) => r == null) && st.results.some((r) => r != null) ? st : null;
-      if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
-      return { student: s, course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
+      ctx = c; anon = true;
+      const a = adopt(data, null); if (!a) { ctx = null; anon = false; }
+      return a;
     })());
   }
 
@@ -104,10 +137,10 @@ const LINK = (() => {
     levels[progress.level] = progress.complete;
     const done = numLevels > 0 && Array.from({ length: numLevels }, (_, i) => levels[i + 1]).every(Boolean);
     const body = () => ({ action: 'save', ...ctx, playthrough_id: pt.id, revision: pt.revision, status: done ? 'completed' : 'in_progress',
-      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...state }, level_progress: progress, answer });
-    const once = async () => { const r = await call('playthrough.php', body()); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
+      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...state }, level_progress: progress, ...(anon ? {} : { answer }) });   // (an anonymous save keeps no learning history)
+    const once = async () => { const r = await call('playthrough.php', body(), anon); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
     const reconcile = async () => {
-      const data = await call('playthrough.php?' + new URLSearchParams(ctx)), p = data.playthrough;
+      const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, anon), p = data.playthrough;
       pt = p ? { id: p.id, revision: p.revision } : { id: null, revision: null };
       return !!(p && p.state && p.state.saves >= n);
     };
@@ -118,14 +151,14 @@ const LINK = (() => {
         try { if (!(await reconcile())) await once(); }
         catch (err2) { console.error('Backend save:', err2); tell(`An answer could not be saved (${err2.message}).`, true); return false; }
       }
-      tell(`Saved answer ${n} (playthrough ${pt.id}, revision ${pt.revision}).`);
+      tell(`Saved answer ${n}${anon ? ' in this browser' : ''} (playthrough ${pt.id}, revision ${pt.revision}).`);
       return true;
     }));
   }
 
   async function reset() {
     await chain;
-    if (!ctx) return false;
+    if (!ctx || anon) return false;   // (the guide has no reset for an anonymous climb)
     const data = await call('playthrough.php?' + new URLSearchParams(ctx)), p = data.playthrough;
     if (!p) return true;
     await call('playthrough.php', { action: 'delete', student_id: ctx.student_id, playthrough_id: p.id, revision: p.revision });
@@ -133,7 +166,7 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, levelTypes, session, questions, save, reset, tell, get student() { return who; } };
+  return { api, course, courseInfo, levelTypes, session, anonymous, questions, save, reset, tell, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the test page's student list waits for it (src/dev-students.html)
