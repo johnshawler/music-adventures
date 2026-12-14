@@ -6,7 +6,7 @@
 .stage, .bar { width: min(100%, calc((100vh - 142px) * 16 / 9)); }
 </style>
 <script>
-// The backend: its address is BACKEND_URL in src/backend.js (LINK.api()). student is the chosen test student as the backend lists them
+// LINK.api() supplies BACKEND_URL from src/backend.js. student is the chosen test student as the backend lists them
 // ({ id, name, course_id, instrument_id, course_name, instrument_name }), null until one is chosen. With a student, each climb
 // takes its questions from the backend and saves every answer to the student's playthrough (src/backend.js; the backend's guide is linked from docs/backend.md).
 // getPlan: how many stages a climb has and where it starts (see src/stages.js); null leaves it to the game or a saved climb.

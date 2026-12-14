@@ -1,7 +1,6 @@
 // ================================================================ the course backend: questions in, answers and progress out
-// The backend's address is BACKEND_URL, just below: change it to point this frontend at another backend (a local one while
-// developing, or the live one). The backend's guide, overview.html, says what it should be; the page never reads the guide.
-// Every page follows the backend's course structure: this chapter is its level, and the climb plays only the games for the question types that level offers
+// Set BACKEND_URL below to the API address in the backend guide (docs/backend.md), or to a local API for development.
+// Each chapter follows a level in the backend's course structure and plays the games for that level's question types
 // (stages.js). Questions always come from the backend. With a student (the test page sets window.BACKEND with the chosen test
 // student, src/dev-students.html) they are the student's, and every answer is saved. With none (the released game, or the
 // test page with no student chosen) they are for COURSE and the instrument chosen in the menu, and nothing is saved. If the
@@ -20,7 +19,7 @@
 const BACKEND_URL = 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/';   // ends in /api/
 const LINK = (() => {
   const COURSE = COURSE_ID;   // the course a page without a student follows: ?courseid (src/chapters.js), Band 1 when absent
-  const FRONTEND = 'band-adventures', STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
+  const FRONTEND = 'adventures', STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
   const B = () => window.BACKEND;
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const api = () => Promise.resolve(BACKEND_URL);

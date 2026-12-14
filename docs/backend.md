@@ -8,4 +8,8 @@ It says what the backend decides (a course's levels, the question types in each 
 
 The sandbox itself, with its test students, is at https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/
 
-The game talks to the backend at `BACKEND_URL`, a constant at the top of `src/backend.js`, set from what the guide says. To point a frontend at another backend (one running locally, or the live one), change that line and rebuild. The game never fetches the guide itself.
+## Switching backends
+
+Set `BACKEND_URL` near the top of `src/backend.js` to the full API URL, including the trailing `/api/`. Use the address from the guide for the sandbox or supply your own local or live address. The game calls the API directly and never downloads the guide.
+
+Run `python3 build.py` to rebuild `index.html` or `python3 build.py test` to rebuild the test page.
