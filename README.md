@@ -50,6 +50,7 @@ Play it at https://johnshawler.com/adventures/ or https://johnshawler.github.io/
   - `level1-data.json`: each instrument's Level 1 notes and fingerings
 - After editing anything in `src/`, run `python3 build.py` to rebuild `index.html`.
 - To release, run `python3 release.py "What changed for the player"`. It adds one to `VERSION`, rebuilds, commits, pushes, and waits until both addresses serve the new version.
+- johnshawler.com/band/ is a frozen snapshot of v42, served by its own Worker (`deploy/band-snapshot/`). Never rebuild or replace its page.
 - johnshawler.com/adventures/ is the Cloudflare Worker in `deploy/johnshawler-com/`. It passes through the GitHub Pages build, so releases need no redeploy; run `npx wrangler deploy` in that folder only when the Worker's own code changes.
 - The course backend is described by its own guide, https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/overview.html, the single source of truth for every Adventures game. To switch backends, set `BACKEND_URL` in `src/backend.js` and rebuild the page ([instructions](docs/backend.md)). The game never fetches the guide.
 - On the test page, choosing a test student loads the course levels, question types and questions from the backend. The game saves each answer so the student can resume a climb. Reset progress deletes the saved playthrough and keeps the student's learning history. See `src/backend.js` for the connection and `src/realm-play.js` for how the game assigns questions to islands.
