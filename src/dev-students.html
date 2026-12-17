@@ -1,4 +1,4 @@
-<!-- Development controls for the test page only (johnshawler.com/adventures/test/): the course (?courseid=), which dummy student to test as (?studentid=, not a login), the stage to start at and the number of stages. -->
+<!-- Development controls for the test page only (johnshawler.com/adventures/test/): the course (?courseid=), the theme (?theme=pixie|dragon), which dummy student to test as (?studentid=, not a login), the stage to start at and the number of stages. -->
 <style>
 .dev { border-style: dashed; }
 .dev output { color: var(--muted); font-size: 14px; }
@@ -15,7 +15,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
 (() => {
   const bar = document.createElement('div'), q = new URLSearchParams(location.search);
   bar.className = 'bar dev';
-  bar.innerHTML = '<label for="course">Course <select id="course" disabled></select></label><label for="student">Test student <select id="student" disabled></select></label>'
+  bar.innerHTML = '<label for="course">Course <select id="course" disabled></select></label><label for="theme">Theme <select id="theme"><option value="pixie">Pixie</option><option value="dragon">Dragon</option></select></label><label for="student">Test student <select id="student" disabled></select></label>'
     + '<button type="button" id="reset" hidden>Reset progress</button><output for="student"></output>'
     + '<label for="stage" hidden>Stage <select id="stage"></select></label><label for="stages" hidden>Stages <select id="stages"></select></label>';
   document.querySelector('.page').append(bar);
@@ -25,6 +25,9 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
   const go = (set, drop) => { const u = new URL(location.href); Object.entries(set).forEach(([k, v]) => (v === '' || v == null ? u.searchParams.delete(k) : u.searchParams.set(k, v))); drop.forEach((k) => u.searchParams.delete(k)); location.href = u.toString(); };
   // what the game does with the backend (src/backend.js): questions in, each answer saved
   addEventListener('backend', (e) => say(e.detail.text, e.detail.bad));
+  // the theme (src/chapters.js): the page opens again in it, at the same place
+  const tsel = bar.querySelector('#theme'); tsel.value = q.get('theme') === 'dragon' ? 'dragon' : 'pixie';
+  tsel.addEventListener('change', () => go({ theme: tsel.value === 'pixie' ? '' : tsel.value }, []));
   // the student's saved playthrough goes, so the next climb starts afresh; learning history stays
   const reset = bar.querySelector('#reset');
   reset.addEventListener('click', async () => {
@@ -34,16 +37,16 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
   });
   sel.add(new Option('Loading…', '')); csel.add(new Option('Loading…', ''));
 
-  // The sandbox sends its Access-Control-Allow-Origin header twice, which browsers refuse. Until that is fixed there, a
-  // blocked request is tried again through johnshawler.com/adventures/test/relay, which passes on its users and courses lists and nothing else.
-  const get = (url) => fetch(url).catch(() => fetch('relay?url=' + encodeURIComponent(url))).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
 
   // BACKEND.ready settles once the student in the address, if any, is known
   // the game's module defines LINK after this script has run
   const link = new Promise((res) => (window.LINK ? res(window.LINK) : addEventListener('linkready', () => res(window.LINK), { once: true })));
   let host = 'the backend';
   BACKEND.ready = link.then((L) => L.api()).then((api) => {
-    host = new URL(api).host; return Promise.all([get(api + 'courses.php'), get(api + 'users.php')]);
+    host = new URL(api).host; const id = q.get('studentid');
+    // the test students are the backend's dummy accounts (sandbox); a student's course list may have private courses
+    return Promise.all([get(api + 'courses.php' + (/^\d+$/.test(id || '') ? '?sandbox&user_id=' + id : '')), get(api + 'users.php?sandbox')]);
   }).then(([courses, users]) => {
     // the courses: choosing one opens its map, with no student
     csel.replaceChildren(...(Array.isArray(courses) ? courses : []).map((c) => new Option(`${c.name} (${c.id})`, c.id)));
@@ -51,7 +54,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
     csel.value = COURSE_ID; csel.disabled = false;
     csel.addEventListener('change', () => go({ courseid: csel.value }, ['studentid', 'ch', 'stage', 'stages']));
     // the course's students; another student opens the page afresh (the game asks the backend once, as the page opens)
-    const all = users.filter((u) => u.role === 'student'), students = all.filter((u) => +u.course_id === COURSE_ID);
+    const all = users.filter((u) => u.role === 'student'), students = all.filter((u) => u.course_id == null || +u.course_id === COURSE_ID);   // (the backend now gives students no course)
     sel.replaceChildren(new Option(students.length ? 'None' : 'None on this course', ''));
     students.forEach((u) => sel.add(new Option(`${u.name}${u.instrument_name ? ` (${u.instrument_name})` : ''}`, u.id))); sel.disabled = !students.length;
     sel.addEventListener('change', () => go({ studentid: sel.value }, ['stage', 'stages']));
@@ -59,7 +62,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
     const u = all.find((x) => String(x.id) === id);
     if (!u) { say(`The backend has no student ${id}, so this page plays without one.`, true); return; }
     // a student of another course: open their course
-    if (+u.course_id !== COURSE_ID) { go({ courseid: u.course_id }, ['stage', 'stages']); return new Promise(() => {}); }
+    if (u.course_id != null && +u.course_id !== COURSE_ID) { go({ courseid: u.course_id }, ['stage', 'stages']); return new Promise(() => {}); }
     sel.value = u.id; BACKEND.student = u; BACKEND.studentId = u.id; say(`id ${u.id}`); reset.hidden = !q.has('ch');
   }).catch((err) => {
     console.error('Test students:', err); sel.replaceChildren(new Option('Unavailable', '')); csel.replaceChildren(new Option(`Course ${COURSE_ID}`, ''));

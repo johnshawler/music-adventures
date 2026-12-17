@@ -18,23 +18,24 @@ const listChapters = (levels) => {
 };
 listChapters();
 LINK.course().then((cs) => { if (cs && Array.isArray(cs.levels)) listChapters(cs.levels.length); });
-// the instruments the course offers (the backend's course list), as the instrument menu
-const courseInsts = (info) => { const keys = ((info && info.instruments) || []).map((i) => INST_ID[i.id]).filter(Boolean), keep = INST.filter((i) => keys.includes(i.key)); return keep.length ? keep : INST; };
+// the instruments the course offers (the backend's course list, matched by key in its catalogue), as the instrument menu
+const courseInsts = (info) => { const keys = ((info && info.instruments) || []).map((i) => LINK.instKey(i.id)); return INST.filter((i) => keys.includes(i.key)); };
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) {}
-  let fixed = null;   // a test student's own instrument
-  const fill = (list) => { sel.replaceChildren(...list.map((i) => new Option(i.name, i.key))); const want = fixed || saved.inst; sel.value = list.some((i) => i.key === want) ? want : list.some((i) => i.key === 'saxophone') ? 'saxophone' : list[0].key; };
-  fill(INST);
+  let fixed = null, def = null;   // a test student's own instrument; the course's default
+  const fill = (list) => { sel.replaceChildren(...list.map((i) => new Option(i.name, i.key))); const want = fixed || saved.inst; sel.value = list.some((i) => i.key === want) ? want : list.some((i) => i.key === def) ? def : list[0].key; sel.disabled = !!fixed; };
+  const none = (word) => { sel.replaceChildren(new Option(word, '')); sel.disabled = true; };
+  none('Loading…');
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
   const map = showRealmMap(document.querySelector('.stage'), sel);
-  LINK.courseInfo().then((info) => { if (info) { fill(courseInsts(info)); map.setCourse({ name: info.name }); } map.redraw(); });
+  const ready = Promise.all([LINK.courseInfo(), LINK.instruments()]).then(([info]) => { const list = courseInsts(info); def = info && LINK.instKey(info.default_instrument_id); if (list.length) fill(list); else none('Unavailable'); if (info) map.setCourse({ name: info.name }); map.redraw(); });
   LINK.course().then((cs) => { if (cs) map.setCourse({ name: cs.course_name, levels: Array.isArray(cs.levels) ? cs.levels.length : 0 }); });
   // a test student (src/backend.js): their own instrument
   LINK.session().then((s) => {
-    const k = s && INST_ID[s.student.instrument_id];
-    if (k && INST.some((i) => i.key === k)) { fixed = k; sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; map.redraw(); }
+    if (s) map.setCourse({ student: s.student.name });
+    const who = s && s.student; if (who && who.instrument_id != null) ready.then(() => { const k = LINK.instKey(who.instrument_id); if ([...sel.options].some((o) => o.value === k)) { fixed = k; sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; map.redraw(); } });
   });
   window.READY = true;
 }
@@ -49,6 +50,7 @@ if (!MAP) try {
   // a test student plays their own instrument (src/backend.js)
   const own = (k) => { sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; };
   if (window.STUDENT_INST) own(window.STUDENT_INST); addEventListener('studentinstrument', (e) => own(e.detail));
+  addEventListener('instrumentset', (e) => { sel.value = e.detail; });   // the game chose it: the course's default instrument
   const syncSnd = () => { bSnd.setAttribute('aria-pressed', String(GAME.sound)); bSnd.textContent = GAME.sound ? 'Sound on' : 'Sound off'; };
   bSnd.addEventListener('click', () => { GAME.setSound(!GAME.sound); syncSnd(); }); syncSnd();
   bRestart.addEventListener('click', () => { GAME.toTitle(); canvas.focus(); });

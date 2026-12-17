@@ -622,7 +622,7 @@ function makeFinish(X) {
   };
 
   // ================================================================ the stage for this chapter
-  const SHOW = SHOWS[CH.scene] || SHOWS.castle;
+  const SHOW = SHOWS[CH.show || CH.scene] || SHOWS.castle;   // (the clay chapters keep the light show of the chapter they replaced)
   const bg = backdrop(SHOW.bg), ACC = col(SHOW.accent, 1.9);
   const em = grp(stage, 0, CY), show = SHOW.make(em); em.scale.setScalar(ES);
   // the eight answer cards turn to light and fly to the middle; where they meet, the picture ignites
@@ -659,7 +659,7 @@ function makeFinish(X) {
     // the small line, between two rules that open from the middle
     const e1 = seg(u, 2.3, 2.9, E.out);
     if (e1 > 0) {
-      const y = HH * 0.604, px = HH * 0.027; ctx.globalAlpha = e1; ctx.font = `500 ${px}px "Oswald"`; ctx.fillStyle = SHOW.accent;
+      const y = HH * 0.604, px = HH * 0.027; ctx.globalAlpha = e1; ctx.font = `500 ${px}px ${FONT_CAPS}`; ctx.fillStyle = SHOW.accent;
       const w = spaced(ctx, `CHAPTER ${CH.n} COMPLETE`, W / 2, y, px * 0.32), len = HH * 0.2 * e1, x1 = W / 2 + w / 2 + px * 0.9, x0 = W / 2 - w / 2 - px * 0.9;
       ctx.strokeStyle = SHOW.accent; ctx.lineWidth = max(1, HH * 0.002);
       [[x0, -1], [x1, 1]].forEach(([x, d]) => { const lg = ctx.createLinearGradient(x, 0, x + d * len, 0); lg.addColorStop(0, SHOW.accent); lg.addColorStop(1, 'rgba(255,255,255,0)'); ctx.strokeStyle = lg; ctx.beginPath(); ctx.moveTo(x + d * px * 0.5, y); ctx.lineTo(x + d * len, y); ctx.stroke(); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.fillRect(-px * 0.16, -px * 0.16, px * 0.32, px * 0.32); ctx.restore(); });
@@ -670,7 +670,7 @@ function makeFinish(X) {
       const ch = Math.ceil(HH * 0.15);
       if (!card || card.width !== W || card.height !== ch) {
         card = document.createElement('canvas'); card.width = W; card.height = ch; shine = document.createElement('canvas'); shine.width = W; shine.height = ch;
-        const c = card.getContext('2d'); let px = HH * 0.082; c.font = `700 ${px}px "Texturina"`; const tw = c.measureText(CH.title).width; if (tw > W * 0.88) { px *= W * 0.88 / tw; c.font = `700 ${px}px "Texturina"`; }
+        const c = card.getContext('2d'); let px = HH * 0.082; c.font = `700 ${px}px ${FONT_TITLE}`; const tw = c.measureText(CH.title).width; if (tw > W * 0.88) { px *= W * 0.88 / tw; c.font = `700 ${px}px ${FONT_TITLE}`; }
         c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
         c.shadowColor = SHOW.accent; c.shadowBlur = px * 0.5; c.strokeStyle = 'rgba(16,6,34,0.9)'; c.lineWidth = px * 0.14; c.strokeText(CH.title, W / 2, ch / 2);
         c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = px * 0.12; c.shadowOffsetY = px * 0.05; c.strokeText(CH.title, W / 2, ch / 2); c.shadowColor = 'transparent';
@@ -690,7 +690,7 @@ function makeFinish(X) {
       ctx.restore();
     }
     const e3 = seg(u, 3.1, 3.7, E.out) * (1 - sum);
-    if (e3 > 0) { ctx.globalAlpha = e3; ctx.font = `500 ${HH * 0.034}px "Alegreya"`; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = HH * 0.01; ctx.fillStyle = '#f6efff'; ctx.fillText(SHOW.line, W / 2, HH * (0.762 + 0.012 * (1 - e3))); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
+    if (e3 > 0) { ctx.globalAlpha = e3; ctx.font = `500 ${HH * 0.034}px ${FONT_TEXT}`; ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = HH * 0.01; ctx.fillStyle = '#f6efff'; ctx.fillText(SHOW.line, W / 2, HH * (0.762 + 0.012 * (1 - e3))); ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; }
     ctx.globalAlpha = 1;
   }
   return { update, overlay, launch, IGN, sound: (snd, t) => SHOW.sound && SHOW.sound(snd, t), accent: SHOW.accent };

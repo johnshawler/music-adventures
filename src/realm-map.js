@@ -11,6 +11,20 @@ function showRealmMap(stage, instSel) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) {}
   const inst = () => instSel.value || saved.inst || 'saxophone';
   const best = (n) => { const b = (saved.bestPct || {})[n === 1 ? inst() : `ch${n}:${inst()}`]; if (!b) return null; const v = b.filter((x) => x != null); return v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; };
+  // the Dragon theme (src/chapters.js): its five clay worlds' landmarks, in their own colours, round the levels again after five
+  const CLAY_COL = ['#c98a52', '#5c4a4e', '#12808a', '#6a8ad8', '#7a5ad0'], CLAY_ICON = [
+    // 1 Metronome Meadow: a metronome, its arm leaning over
+    (c) => { c.beginPath(); c.moveTo(-0.62, 0.85); c.lineTo(0.62, 0.85); c.lineTo(0.3, -0.75); c.lineTo(-0.3, -0.75); c.closePath(); c.fill(); c.save(); c.fillStyle = '#f3e6cd'; c.beginPath(); c.moveTo(-0.4, 0.62); c.lineTo(0.4, 0.62); c.lineTo(0.2, -0.45); c.lineTo(-0.2, -0.45); c.closePath(); c.fill(); c.translate(0, 0.55); c.rotate(0.35); c.fillStyle = '#253677'; c.fillRect(-0.05, -1.35, 0.1, 1.35); c.fillStyle = '#f4ad08'; c.fillRect(-0.17, -0.95, 0.34, 0.24); c.restore(); },
+    // 2 Tuba Volcano: a cone with a brass bell for a crater, and a smoke ring
+    (c) => { c.beginPath(); c.moveTo(-0.95, 0.85); c.lineTo(-0.3, -0.3); c.lineTo(0.3, -0.3); c.lineTo(0.95, 0.85); c.closePath(); c.fill(); c.save(); c.fillStyle = '#f4ad08'; c.beginPath(); c.moveTo(-0.6, -0.6); c.quadraticCurveTo(-0.26, -0.45, -0.22, -0.22); c.lineTo(0.22, -0.22); c.quadraticCurveTo(0.26, -0.45, 0.6, -0.6); c.closePath(); c.fill(); c.strokeStyle = '#b8aca4'; c.lineWidth = 0.1; c.beginPath(); c.ellipse(0.05, -0.88, 0.3, 0.1, 0, 0, 7); c.stroke(); c.restore(); },
+    // 3 Drum Lagoon: three drums stacked, drumsticks crossed on top
+    (c) => { [[0.8, 0.6, 0.34], [0.6, 0.15, 0.3], [0.42, -0.25, 0.26]].forEach(([w, y, h]) => { c.fillRect(-w, y - h / 2, 2 * w, h); c.save(); c.fillStyle = '#f3e6cd'; c.beginPath(); c.ellipse(0, y - h / 2, w, 0.1, 0, 0, 7); c.fill(); c.restore(); }); c.save(); c.strokeStyle = '#d8a060'; c.lineWidth = 0.09; c.lineCap = 'round'; c.beginPath(); c.moveTo(-0.5, -0.78); c.lineTo(0.4, -0.4); c.moveTo(0.5, -0.78); c.lineTo(-0.4, -0.4); c.stroke(); c.restore(); },
+    // 4 Organ Glacier: organ pipes, the tallest in the middle, snow on their tops
+    (c) => { [[-0.66, 0.1], [-0.33, -0.35], [0, -0.85], [0.33, -0.35], [0.66, 0.1]].forEach(([x, y]) => { c.fillRect(x - 0.13, y, 0.26, 0.85 - y); c.save(); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(x, y, 0.16, 0.08, 0, 0, 7); c.fill(); c.fillStyle = '#24304e'; c.fillRect(x - 0.08, y + (0.85 - y) * 0.55, 0.16, 0.1); c.restore(); }); },
+    // 5 Piano Key Tower: a tower with piano keys round it and a gold dome
+    (c) => { c.fillRect(-0.4, -0.45, 0.8, 1.3); c.save(); c.fillStyle = '#f4ad08'; c.beginPath(); c.arc(0, -0.45, 0.42, Math.PI, 0); c.fill(); c.fillRect(-0.04, -1.0, 0.08, 0.2); for (let k = 0; k < 3; k++) { c.save(); c.translate(0, 0.6 - k * 0.38); c.rotate(-0.22); c.fillStyle = '#f8f4ec'; c.fillRect(-0.62, -0.08, 1.24, 0.16); c.fillStyle = '#1d1a22'; for (const q of [-2, -1, 1, 2]) c.fillRect(q * 0.22 - 0.04, -0.08, 0.08, 0.09); c.restore(); } c.restore(); },
+  ];
+  const iconOf = (ch, i) => (THEME === 'dragon' ? [CLAY_COL[(ch.n - 1) % 5], CLAY_ICON[(ch.n - 1) % 5]] : [COL[i], ICON[i]]);
   // where each landmark sits: up to six in one row winding across the map, more in three rows snaking left, right, left
   const P12 = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
   const COL = ['#6a5ad0', '#5a9a3c', '#d06a4a', '#4a8ad8', '#3aa0b0', '#a0703a', '#7a7a9a', '#4a90d0', '#c8963a', '#4a4a6a', '#c8402a', '#3a3a8a'];
@@ -29,7 +43,7 @@ function showRealmMap(stage, instSel) {
     (c) => { c.beginPath(); c.moveTo(-0.95, 0.85); c.lineTo(-0.25, -0.45); c.lineTo(0.25, -0.45); c.lineTo(0.95, 0.85); c.fill(); c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-0.15, -0.45); c.lineTo(0.15, -0.45); c.lineTo(0.05, 0.3); c.lineTo(-0.05, 0.3); c.fill(); c.globalAlpha = 0.45; c.fillStyle = '#6a5a5a'; c.beginPath(); c.arc(0.1, -0.8, 0.25, 0, 7); c.arc(0.35, -0.95, 0.2, 0, 7); c.fill(); c.globalAlpha = 1; },
     (c) => { c.fillRect(-0.3, -0.2, 0.6, 1.05); c.beginPath(); c.arc(0, -0.2, 0.45, Math.PI, 0); c.fill(); c.save(); c.translate(0.15, -0.5); c.rotate(-0.7); c.fillRect(-0.08, -0.45, 0.16, 0.5); c.restore(); c.fillStyle = '#fff4c8'; for (const [x, y] of [[-0.75, -0.8], [0.7, -0.6], [-0.55, -0.35], [0.85, -0.95]]) { c.beginPath(); c.arc(x, y, 0.06, 0, 7); c.fill(); } },
   ];
-  let list = [], P = [], course = '', btns = [];
+  let list = [], P = [], course = '', who = '', btns = [];
   const layout = (n) => (n > 6 ? P12.slice(0, n) : Array.from({ length: n }, (_, i) => [n === 1 ? 0.5 : 0.14 + 0.72 * i / (n - 1), i % 2 ? 0.48 : 0.7]));
   const place = (chapters) => { list = chapters; P = layout(list.length); btns.forEach((b) => b.remove()); btns = list.map(button); };
   const button = (ch, i) => {
@@ -55,8 +69,8 @@ function showRealmMap(stage, instSel) {
     P.forEach(([x, y], i) => { const X = x * W0, Y = y * H0; if (!i) ctx.moveTo(X, Y); else { const [px, py] = P[i - 1]; ctx.quadraticCurveTo((px + x) / 2 * W0 + (i % 4 === 0 ? (x > 0.5 ? 140 : -140) : 0), ((py + y) / 2) * H0 + (i % 4 === 0 ? 0 : 40 * (i % 2 ? 1 : -1)), X, Y); } });
     ctx.stroke(); ctx.restore();
     // the title
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3a2070'; ctx.font = '700 64px Texturina'; ctx.fillText('Music Adventures', W0 / 2, 64);
-    ctx.font = '700 28px Alegreya'; ctx.fillStyle = '#6a4a2a'; ctx.fillText(course ? `${course} · choose a chapter` : 'Choose a chapter', W0 / 2, 116);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.font = `700 64px ${FONT_TITLE}`; ctx.fillText('Music Adventures', W0 / 2, 64);
+    ctx.font = `${CLAYED ? 600 : 700} 28px ${FONT_TEXT}`; ctx.fillStyle = '#6a4a2a'; ctx.fillText([who, course, course || who ? 'choose a chapter' : 'Choose a chapter'].filter(Boolean).join(' · '), W0 / 2, 116);
     // the landmarks
     list.forEach((ch, i) => {
       const X = P[i][0] * W0, Y = P[i][1] * H0, R = hover === i ? 74 : 66, b = best(ch.n);
@@ -64,19 +78,20 @@ function showRealmMap(stage, instSel) {
       ctx.shadowColor = 'rgba(60,30,10,0.45)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
       ctx.fillStyle = '#f8efd4'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowColor = 'transparent';
       ctx.lineWidth = hover === i ? 8 : 5; ctx.strokeStyle = hover === i ? '#f59a23' : '#8a6a2a'; ctx.stroke();
-      ctx.save(); ctx.scale(R * 0.62, R * 0.62); ctx.fillStyle = ctx.strokeStyle = COL[i]; ICON[i](ctx); ctx.restore();
-      ctx.fillStyle = '#3a2070'; ctx.beginPath(); ctx.arc(-R * 0.74, -R * 0.74, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.font = '700 24px Texturina'; ctx.fillText(String(ch.n), -R * 0.74, -R * 0.72);
-      ctx.fillStyle = '#2a1830'; ctx.font = '700 24px Alegreya'; ctx.fillText(ch.title, 0, R + 24);
-      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = '700 19px Alegreya'; ctx.fillText(b == null ? `Level ${ch.n}` : `Level ${ch.n} · best ${b}%`, 0, R + 50);
+      ctx.save(); ctx.scale(R * 0.62, R * 0.62); const [col, icon] = iconOf(ch, i); ctx.fillStyle = ctx.strokeStyle = col; icon(ctx); ctx.restore();
+      ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.beginPath(); ctx.arc(-R * 0.74, -R * 0.74, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.font = `700 24px ${FONT_TITLE}`; ctx.fillText(String(ch.n), -R * 0.74, -R * 0.72);
+      ctx.fillStyle = '#2a1830'; ctx.font = `${CLAYED ? 600 : 700} 24px ${FONT_TEXT}`; ctx.fillText(ch.title, 0, R + 24);
+      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = `${CLAYED ? 500 : 700} 19px ${FONT_TEXT}`; ctx.fillText(b == null ? `Level ${ch.n}` : `Level ${ch.n} · best ${b}%`, 0, R + 50);
       ctx.restore();
     });
   }
   instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; s.inst = instSel.value; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} draw(); });
   place(shownChapters());
   // the course from the backend: its name, and a landmark for each of its levels
-  wrap.setCourse = ({ name, levels }) => { if (name) course = name; if (levels) place(shownChapters(levels)); hover = -1; draw(); };
+  wrap.setCourse = ({ name, levels, student }) => { if (name) course = name; if (student) who = student; if (levels) place(shownChapters(levels)); hover = -1; draw(); };
   wrap.redraw = draw;
   document.fonts && document.fonts.ready.then(draw);
+  if (document.fonts) Promise.all([`700 64px ${FONT_TITLE}`, `600 28px ${FONT_TEXT}`, `500 19px ${FONT_TEXT}`].map((f) => document.fonts.load(f).catch(() => null))).then(draw);
   draw();
   return wrap;
 }

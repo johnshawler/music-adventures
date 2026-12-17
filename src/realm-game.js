@@ -8,11 +8,14 @@
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
   // (on a climb only: the map fills its menu itself, src/realm-tail.js)
-  const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 4000))]);
+  const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 10000))]);
   const OPEN_LINE = `${COURSE_INFO ? COURSE_INFO.name + ' · ' : ''}Chapter ${CH.n}: ${CH.title}`;
   {
-    const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => INST_ID[i.id]).filter(Boolean);
-    const keep = INST.filter((i) => keys.includes(i.key)); if (keep.length) INST.splice(0, INST.length, ...keep);
+    // (matched by the instrument's key in the backend's catalogue; without both lists nobody can say which instrument is which)
+    const known = params.has('ch') && await Promise.race([LINK.instruments(), new Promise((r) => setTimeout(r, 10000))]);
+    const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => LINK.instKey(i.id)), keep = INST.filter((i) => keys.includes(i.key));
+    if (keep.length) INST.splice(0, INST.length, ...keep);
+    else if (params.has('ch')) window.HOLD = known && COURSE_INFO ? [`${COURSE_INFO.name} offers no instrument this game has.`, ''] : ['The backend did not say which instruments this course has.', 'Reload the page to try again.'];
   }
   const GAMES = [
     { key: 'read-rhythms', name: 'Read Rhythms', line: 'Tap and count rhythms in time', rounds: 3 },
@@ -20,8 +23,11 @@
     { key: 'write-notes', name: 'Write Notes', line: 'Drag notes to the correct spot on the staff', rounds: 5 },
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
-    // from Unit 7 a sixth game joins, so those climbs have 18 islands
-    ...(CH.keys ? [{ key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 }] : []),
+    { key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    // the Theory courses' games, not built yet: their islands have only a Coming soon sign (append new games; never reorder)
+    { key: 'read-solfege', name: 'Read Solfege', line: 'Coming soon', rounds: 3, soon: true },
+    { key: 'read-intervals', name: 'Read Intervals', line: 'Coming soon', rounds: 3, soon: true },
+    { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -32,7 +38,8 @@
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP]
   // (stages.js: with a student on the course backend, only the games for the question types the level offers).
   // Every game keeps its index (its props, R1-R6, and its saved best); one not played stays built but is never placed.
-  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, PLAN = await stagePlan(NP), NS = PLAN.count;
+  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, KEYS = PLAYED.includes(5), ALL_SOON = PLAYED.every((g) => GAMES[g].soon);
+  const PLAN = await stagePlan(NP, ALL_SOON ? Math.max(3, NP) : undefined), NS = PLAN.count;   // (KEYS: the Key Signatures gate is built only when played)
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
   // the ending: the world goes dark (dark0 to dark1) as the chapter's finish begins; the summary follows near T.end
@@ -151,7 +158,7 @@
     return x;
   }
   const textWidth = (ctx, text, px) => text.split(/([♭♯])/).reduce((s, p) => s + (p === '♭' ? px * 0.44 : p === '♯' ? px * 0.46 : ctx.measureText(p).width), 0);
-  function label(text, { height = 0.2, color = C.ink, face = '700 {px}px "Alegreya"', spacing = 0, maxW = 0, glow = 0 } = {}) {
+  function label(text, { height = 0.2, color = C.ink, face = CLAYED ? '500 {px}px "Fredoka"' : '700 {px}px "Alegreya"', spacing = 0, maxW = 0, glow = 0 } = {}) {
     const px = 128, font = face.replace('{px}', px), m = document.createElement('canvas').getContext('2d'); m.font = font; if (spacing) m.letterSpacing = spacing + 'px';
     const pad = 24, w = Math.ceil(textWidth(m, text, px)) + pad * 2, h = Math.ceil(px * 1.5);
     const tex = K.canvasTex(w, h, (ctx) => { ctx.font = font; if (spacing) ctx.letterSpacing = spacing + 'px'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = color; drawText(ctx, text, pad, h / 2 + px * 0.04, px); });
@@ -161,7 +168,7 @@
     const me = new THREE.Mesh(new THREE.PlaneGeometry(w * unit, h * unit), mat); me.userData.w = (w - pad * 2) * unit; me.userData.isLabel = true;
     return me;
   }
-  const CINZEL = '700 {px}px "Texturina"', CINZEL_B = '700 {px}px "Texturina"';
+  const CINZEL = CLAYED ? '600 {px}px "Fredoka"' : '700 {px}px "Texturina"', CINZEL_B = CLAYED ? '700 {px}px "Fredoka"' : '700 {px}px "Texturina"';
 
   function tmNeutral(c) {
     const x = Math.min(c[0], c[1], c[2]), off = x < 0.08 ? x - 6.25 * x * x : 0.04; let o = c.map((v) => v - off);
@@ -180,7 +187,7 @@
     id: 'high-fantasy-band-essentials-playable',
     name: 'High Fantasy (playable)',
     duration: 1e9,
-    fonts: ['700 150px "Oswald"', '500 128px "Oswald"', '700 128px "Texturina"', '700 128px "Alegreya"', '500 128px "Alegreya"'],
+    fonts: ['700 150px "Oswald"', '500 128px "Oswald"', '700 128px "Texturina"', '700 128px "Alegreya"', '500 128px "Alegreya"', 'italic 700 128px "Alegreya"', '500 128px "Fredoka"', '600 200px "Fredoka"', '700 200px "Fredoka"'],
     render: { samples: 64, shutter: 0, tone: 'neutral', exposure: 1.0, bloom: 0.45, bloomThreshold: 1.15, bloomRadius: 1.2, vignette: 0.32, grain: 0.02, ca: 0, fov: 30, background: '#000000', far: 1400 },
 
     build(S) {
@@ -254,7 +261,7 @@
       const SUN_OFF = new THREE.Vector3(-20, 46, 43), sun = K.sun(S, { pos: [-20, 50, RAD + 40], target: [0, 4, RAD - 3], color: LOOK ? LOOK.sun : '#ffd0a0', power: LOOK ? LOOK.sunPower : 2.5, size: 28, soft: 1.0, mapSize: Q.sun, far: 220 });
       const hemi = LOOK ? new THREE.HemisphereLight(...LOOK.hemi) : new THREE.HemisphereLight('#9a92ff', '#6a3c58', 0.42); scene.add(hemi);
       const key = new THREE.SpotLight('#ffe6c8', 110, 60, 0.42, 0.9, 1.6); key.castShadow = false; scene.add(key, key.target);
-      const FOG = new THREE.Color(LOOK ? LOOK.fog : C.fog); scene.fog = new THREE.Fog(FOG.clone(), 60, 900);
+      const FOG = new THREE.Color(LOOK ? LOOK.fog : C.fog); scene.fog = new THREE.Fog(FOG.clone(), (LOOK && LOOK.fogNear) || 60, (LOOK && LOOK.fogFar) || 900);
 
       // ------------------------------------------------------------ the sky
       const skyTex = K.canvasTex(2048, 1024, (ctx, w, h) => {
@@ -273,6 +280,7 @@
         for (let i = 0; i < 26; i++) { const x = rnd() * w, y = rnd() * w, r = 8 + rnd() * 44; ctx.fillStyle = `rgba(200,170,190,${0.12 + rnd() * 0.2})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
       });
       const moon = new THREE.Mesh(new THREE.SphereGeometry(64, 32, 20), basic('#ffffff', 1.25, { map: moonTex, fog: false })); moon.position.set(-150, 170, -760); scene.add(moon);
+      if (LOOK && LOOK.moon === false) moon.visible = false;
       if (LOOK && LOOK.sunDisc) { const d = LOOK.sunDisc; moon.material = basic(d.color, d.k, { fog: false }); moon.position.set(...d.pos); moon.scale.setScalar(d.r / 64); }
       const moon2 = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), basic('#9fe6e0', 1.1, { fog: false })); moon2.position.set(330, 150, -640); if (!LOOK || LOOK.moon2 !== false) scene.add(moon2);
       if (LOOK) { M.peak.color.set(LOOK.peak); M.cloud.color.set(LOOK.cloud); }
@@ -318,7 +326,7 @@
       };
       const shards = (parent, x, y, z, s, mat, seed = 0, n = 4) => { for (let k = 0; k < n; k++) { const m = add(parent, OCTA, mat, x + (K.hash(seed, k) - 0.5) * s * 0.9, y + s * 0.3, z + (K.hash(seed, k + 5) - 0.5) * s * 0.6); const hh = s * (0.45 + 0.6 * K.hash(seed, k + 9)); m.scale.set(hh * 0.3, hh, hh * 0.3); m.rotation.set((K.hash(seed, k + 2) - 0.5) * 0.7, k, (K.hash(seed, k + 3) - 0.5) * 0.7); } };
       const SH = LOOK ? LOOK.shards : ['#5a3ad0', '#7a54ff', '#2a8aa0', '#5fe8ff'];
-      const M_VIOLET = lum(SH[0], SH[1], 0.9, { facet: true, rough: 0.25 }), M_CYAN = lum(SH[2], SH[3], 1.1, { facet: true, rough: 0.25 }), M_CAP = lum('#2a7a90', '#6ff0ff', 1.5, { facet: true }), M_WARM = lum(...(PP.flame || ['#6a4a20', '#ffc070']), 2.2);
+      const GK = CLAYED ? 0.15 : 1, M_VIOLET = lum(SH[0], SH[1], 0.9 * GK, { facet: true, rough: 0.25 }), M_CYAN = lum(SH[2], SH[3], 1.1 * GK, { facet: true, rough: 0.25 }), M_CAP = lum('#2a7a90', '#6ff0ff', 1.5, { facet: true }), M_WARM = lum(...(PP.flame || ['#6a4a20', '#ffc070']), 2.2);
       const CAP = new THREE.SphereGeometry(1, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2);
       // crystal shards beside some props, or the chapter's own accent piece in their place
       const accent = (g, x, y, z, s, mat, seed, n) => (LAND && LAND.accent ? LAND.accent(g, x, y, z, s, seed) : shards(g, x, y, z, s, mat, seed, n));
@@ -333,14 +341,18 @@
         return { pos: towards(a + Math.PI + (o.swing == null ? 0.3 : o.swing) * (e - 0.5), (o.back || 34) - (o.push || 0) * e, (o.h || SUM + 16) + (o.rise || 0) * e), aim: towards(a + (o.pan || 0) * (e - 0.5), o.r || 540, o.aimY == null ? 40 : o.aimY) };
       };
       const islandAt = (i, r = RAD, dy = 0) => towards(A0 + i * DA, r, i * STEP + dy);
-      const LAND = SC ? SC.make({ THREE, K, scene, add, group, std, facet, lum, anims, turfGeo, rockGeo, CYL6, M, RAD, SUM, SIG, getG: () => G, spireA: SPIRE_A, A0, DA, STEP, NS, CH, summitView, towards, islandAt, textL: (...a) => text(...a) }) : null;
+      const LAND = SC ? SC.make({ THREE, K, scene, add, group, std, facet, lum, anims, turfGeo, rockGeo, CYL6, M, RAD, SUM, SIG, getG: () => G, spireA: SPIRE_A, A0, DA, STEP, NS, CH, summitView, towards, islandAt, textL: (...a) => text(...a), dim: (m) => { m.userData.c0 = m.color.clone(); m.userData.o0 = m.opacity; basics.push(m); } }) : null;
       const ISLET = LAND ? LAND.islet : islet, PINE = LAND ? LAND.tree : pine;
       const PY = 2.55, PW = 4.7, PH = 1.9, DAIS = 0.55;
+      // the clay chapters: the dragon's perch, a stump of clay at the front right of each island (further in when the screen is tall)
+      const PERCH = TALL ? [2.3, 0, 2.3] : [3.25, 0, 1.35], PERCH_H = TALL ? 0.55 : 0.95;
       const gameOf = (i) => PLAYED[i % NP];
       const isl = Array.from({ length: NS }, (_, i) => {
         const a = A0 + i * DA, g = group(scene, RAD * Math.sin(a), i * STEP, RAD * Math.cos(a)); g.rotation.y = a;
         ISLET(g, 4.7, 7 + (i % 2), i + 1);
-        if (gameOf(i) < 4) { const d = add(g, new THREE.CylinderGeometry(1, 1.06, DAIS, 9), M.stone, 0, DAIS / 2, 0.55); d.scale.set(3.25, 1, 1.15); }
+        // the platform the game stands on (the clay chapters build their own: a log slice, a drum, an ice floe...), and the dragon's perch
+        if (gameOf(i) < 4) { if (CLAYED) LAND.dais(g, i, DAIS); else { const d = add(g, new THREE.CylinderGeometry(1, 1.06, DAIS, 9), M.stone, 0, DAIS / 2, 0.55); d.scale.set(3.25, 1, 1.15); } }
+        if (CLAYED) LAND.perch(g, i, PERCH, PERCH_H);
         [[-3.5, -1.5, 3.4], [3.3, -2.0, 3.9], [-2.1, -3.1, 4.6], [1.5, -3.3, 4.2], [-0.2, -2.6, 3.2], [3.9, -0.4, 2.3]].forEach(([x, z, h], k) => { if ((k + i) % 6 !== 5) PINE(g, x + (K.hash(i, k) - 0.5) * 0.5, 0, z, h * (0.85 + 0.3 * K.hash(i, k + 7)), k + i); });
         // the island's small decorations: the chapter's own (LAND.decor), or the castle world's crystals and glowing mushrooms
         if (LAND && LAND.decor) LAND.decor(g, i); else {
@@ -355,7 +367,18 @@
       // game state that the scene reads (filled in by the game further down)
       const G = { t: 0, tau: 0.3, mode: 'title', endTau: -1, doneAt: new Array(NS).fill(-1), island: 0 };
       const sparks = [];
+      // the clay chapters' star: grey clay until the island is done, then lit gold
+      const STAR = CLAYED ? (() => { const sh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = k % 2 ? 0.14 : 0.31; k ? sh.lineTo(Math.sin(a) * r, Math.cos(a) * r) : sh.moveTo(0, r); } sh.closePath();
+        return CLAY.lumpy(new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 2 }).translate(0, 0, -0.04), { amount: 0.006, size: 0.2, seed: 7 }); })() : null;
       isl.forEach((b, i) => {
+        if (CLAYED) {
+          // the island's name board in clay (fat letters on a slab, its number on a disc), and the star at its right end
+          const sg = LAND.sign(b.g, GAMES[b.game].name, i + 1); sg.position.set(0, 4.25, 0);
+          const cm = glowing('#d8cfc2', 1.1, { glow: '#ff9a00', restGlow: '#ff9a00', rest: 0, to: '#ffc81a', tint: 1, rough: 0.55 }), star = add(sg, STAR, cm, 0.2 + sg.userData.width / 2 + 0.45, 0, 0);
+          b.g.updateMatrixWorld(true); sparks.push(star.getWorldPosition(new THREE.Vector3()));
+          anims.push((t) => { const tq = CLAY.pose(t), d0 = G.doneAt[i], d = d0 < 0 ? 0 : K.seg(tq, d0, d0 + 0.14), pop = 1 + 0.6 * (d0 < 0 ? 0 : bump(tq, d0, 0.5)); sg.position.y = 4.25 + 0.03 * Math.sin(tq * 1.3 + i * 1.7); set(cm, d); star.scale.setScalar(pop); star.rotation.z = d0 < 0 ? 0 : 0.25 * Math.sin(tq * 2.4 + i); });
+          return;
+        }
         const name = label(GAMES[b.game].name, { height: 0.3, face: CINZEL, color: C.gilt, maxW: 3.3 }), w = name.userData.w, x0 = 0.18, bh = 0.6, n = 0.2, xl = x0 - w / 2 - 0.55, xr = x0 + w / 2 + 0.48;
         const bg = group(b.g, 0, 4.22, 0);
         add(bg, extrude([[xl, -bh / 2], [xr, -bh / 2], [xr - n, 0], [xr, bh / 2], [xl, bh / 2]], [], 0.05), M.banner, 0, 0, -0.03);
@@ -508,7 +531,7 @@
       // ---- 3. Write Notes: a spellbook on a lectern. The note waits in its tray; drag it to the staff, then add a flat or sharp
       const R3 = {};
       {
-        const g = props[2];
+        const g = props[2], ARW = PP.arrow || ['#b8862a', '#5a1a22'];   // the metal and the face of the signets and arrow medallions
         add(g, new THREE.CylinderGeometry(0.42, 0.66, 1.5, 6), M.stoneDark, 0, DAIS + 0.75, -0.95); add(g, new THREE.CylinderGeometry(0.6, 0.45, 0.25, 6), M.stone, 0, DAIS + 1.55, -0.95);
         const bk = group(g, 0, PY, 0); bk.rotation.x = -0.3;
         add(bk, K.roundedBox(5.6, 2.6, 0.16, 0.04, 2), M.woodDark, 0, -0.02, -0.28);
@@ -516,7 +539,7 @@
         add(bk, K.roundedBox(5.22, 2.34, 0.1, 0.04, 2), M.leather, 0, 0, -0.14);
         for (const sx of [-1, 1]) { add(bk, K.roundedBox(2.44, 2.12, 0.1, 0.02, 2), M.parch, sx * 1.245, 0, -0.045); add(bk, box(2.4, 2.08, 0.05), M.parchDark, sx * 1.245, 0, -0.085); }
         add(bk, box(0.05, 2.12, 0.04), M.parchDark, 0, 0, -0.04, { cast: false });
-        for (const sx of [-1, 1]) for (const sy of [-1, 1]) add(bk, box(0.3, 0.3, 0.03), std('#a87a2a', 1, 0.55), sx * 2.47, sy * 1.03, -0.085).rotation.z = Math.PI / 4;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) { if (LAND && LAND.bookTrim) LAND.bookTrim(bk, sx * 2.47, sy * 1.03, -0.085, (sx + 1) + (sy + 1) / 2); else add(bk, box(0.3, 0.3, 0.03), std('#a87a2a', 1, 0.55), sx * 2.47, sy * 1.03, -0.085).rotation.z = Math.PI / 4; }
         add(bk, box(0.12, 0.7, 0.012), std('#b0282e', 0, 0.7), 0.3, -1.36, -0.07);
         const face = group(bk, 0, 0, 0.007);
         const LX = -1.245;
@@ -530,10 +553,10 @@
         // two signet rings on the left page, one engraved ♭ and one ♯: picked, a ring flies to the staff, turns face down and
         // stamps its sign beside the note
         const seals = [['♭', -1, -2.12], ['♯', 1, -0.38]].map(([s, acc, x]) => {
-          const sg = group(face, x, -0.6, 0.01), m = glowing('#b8862a', 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
+          const sg = group(face, x, -0.6, 0.01), m = glowing(ARW[0], 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
           const band = add(sg, new THREE.TorusGeometry(0.15, 0.04, 8, 22), m, 0, -0.2, -0.02, { cast: false }); band.rotation.x = Math.PI / 2 - 0.35;
           add(sg, cylZ(0.17, 0.07, 18), m, 0, 0, 0.035, { cast: false });
-          add(sg, cylZ(0.13, 0.072, 18), std('#5a1a22', 0.2, 0.5), 0, 0, 0.037, { cast: false });
+          add(sg, cylZ(0.13, 0.072, 18), std(ARW[1], 0.2, 0.5), 0, 0, 0.037, { cast: false });
           text(sg, s, -0.01, 0.0, 0.08, { height: 0.24, face: CINZEL_B, color: '#ffd890' });
           pickable(add(sg, cylZ(0.26, 0.14, 10), M.hit, 0, -0.05, 0.05, { cast: false }), { kind: 'seal', acc });
           sg.userData = { mat: m, acc, home: sg.position.clone() }; return sg;
@@ -543,9 +566,9 @@
         const steps = [[1, 0.52], [-1, 1.38]].map(([dir, x]) => {
           const sg = group(g, x, DAIS + 0.58, 0.95); sg.rotation.x = -0.18;
           add(sg, new THREE.CylinderGeometry(0.045, 0.06, 0.6, 6), M.woodDark, 0, -0.32, -0.06);
-          const m = glowing('#b8862a', 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
+          const m = glowing(ARW[0], 0.45, { metal: 0.9, rough: 0.3, tint: 0.55, to: '#ffd27a', glow: '#ffb040' });
           add(sg, cylZ(0.38, 0.07, 28), m, 0, 0, 0, { cast: false });
-          add(sg, cylZ(0.32, 0.075, 28), std('#5a1a22', 0.2, 0.5), 0, 0, 0.002, { cast: false });
+          add(sg, cylZ(0.32, 0.075, 28), std(ARW[1], 0.2, 0.5), 0, 0, 0.002, { cast: false });
           const a = add(sg, ARROW, m, 0, 0, 0.03, { cast: false }); a.scale.set(1.25, 1.25, 1); a.rotation.z = dir > 0 ? 0 : Math.PI;
           pickable(add(sg, cylZ(0.43, 0.2, 10), M.hit, 0, 0, 0.05, { cast: false }), { kind: 'step', dir });
           sg.userData = { mat: m, dir }; return sg;
@@ -591,16 +614,18 @@
         const g = props[3];
         const arch = (w, h, top) => { const s = new THREE.Shape(); s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, h / 2 - top); s.quadraticCurveTo(0, h / 2 + top, -w / 2, h / 2 - top); s.closePath(); return s; };
         const outer = arch(PW + 0.56, PH + 0.62, 0.34), inner = arch(PW + 0.08, PH + 0.16, 0.3); outer.holes.push(inner);
-        add(g, new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), M.gold, 0, PY, -0.2);
+        // its frame and legs: a gilt arch, or the chapter's own (then the glass is a plain rounded rectangle to fit it)
+        const FR = LAND && LAND.frame;
+        if (FR) LAND.frame(g, { PW, PH, PY, DAIS }); else add(g, new THREE.ExtrudeGeometry(outer, { depth: 0.26, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 10 }), M.gold, 0, PY, -0.2);
         const glassTex = K.canvasTex(1024, 512, (ctx, w, h) => {
           const gr = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w * 0.6); gr.addColorStop(0, '#2b1f6a'); gr.addColorStop(1, '#0e0a2c'); ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
           for (let i = 0; i < 140; i++) { ctx.fillStyle = `rgba(200,210,255,${0.1 + rnd() * 0.35})`; ctx.beginPath(); ctx.arc(rnd() * w, rnd() * h, 0.6 + rnd() * 1.3, 0, 7); ctx.fill(); }
         });
-        const gg = new THREE.ShapeGeometry(arch(PW + 0.12, PH + 0.2, 0.3), 10); { const p = gg.attributes.position, uv = gg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (PW + 0.12) + 0.5, p.getY(i) / (PH + 0.8) + 0.5); }
-        add(g, gg, std(PP.glass || '#ffffff', 0.5, 0.16, { map: glassTex }), 0, PY, -0.02, { cast: false });
-        for (const sx of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.12, 0.2, 1.0, 6), M.gold, sx * 2.2, DAIS + 0.5, -0.1); const jm = add(g, OCTA, M_CYAN, sx * (PW / 2 + 0.28), PY + 1.02, 0.1, { cast: false }); jm.scale.set(0.1, 0.16, 0.1); }
+        const gg = FR ? K.roundedRect(PW + 0.12, PH + 0.2, 0.1, 4) : new THREE.ShapeGeometry(arch(PW + 0.12, PH + 0.2, 0.3), 10); { const p = gg.attributes.position, uv = gg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (PW + 0.12) + 0.5, p.getY(i) / (PH + 0.8) + 0.5); }
+        add(g, gg, CLAYED ? std(PP.glass, 0, 0.62) : std(PP.glass || '#ffffff', 0.5, 0.16, { map: glassTex }), 0, PY, -0.02, { cast: false });
+        if (!FR) for (const sx of [-1, 1]) { add(g, new THREE.CylinderGeometry(0.12, 0.2, 1.0, 6), M.gold, sx * 2.2, DAIS + 0.5, -0.1); const jm = add(g, OCTA, M_CYAN, sx * (PW / 2 + 0.28), PY + 1.02, 0.1, { cast: false }); jm.scale.set(0.1, 0.16, 0.1); }
         const face = group(g, 0, PY, -0.012);
-        const gilt = lum('#8a6a2a', '#ffd88a', 1.25, { rough: 0.4 }), sf = staff(face, -2.15, 4.3, -0.6, gilt);
+        const gilt = CLAYED ? lum('#efe2c8', '#fff0d4', 0.22, { rough: 0.6 }) : lum('#8a6a2a', '#ffd88a', 1.25, { rough: 0.4 }), sf = staff(face, -2.15, 4.3, -0.6, gilt);
         sf.put('four', 3.8, 2); sf.put('four', 3.8, 0);
         text(face, 'Which note is displayed on the staff?', 0.15, 0.66, 0.004, { height: 0.185, color: '#ffe9bc', glow: 0.9 });
         const heater = (s) => { const sh = new THREE.Shape(); sh.moveTo(-0.42 * s, 0.44 * s); sh.lineTo(0.42 * s, 0.44 * s); sh.lineTo(0.42 * s, 0.02); sh.quadraticCurveTo(0.4 * s, -0.36 * s, 0, -0.56 * s); sh.quadraticCurveTo(-0.4 * s, -0.36 * s, -0.42 * s, 0.02); sh.closePath(); return sh; };
@@ -620,13 +645,14 @@
           cloud: (s) => { const sh = new THREE.Shape(); sh.moveTo(-0.55 * s, -0.3 * s); sh.lineTo(0.55 * s, -0.3 * s); sh.absarc(0.38 * s, -0.02 * s, 0.26 * s, -Math.PI / 2.6, Math.PI / 1.6, false); sh.absarc(0.02 * s, 0.14 * s, 0.34 * s, 0.2, Math.PI - 0.1, false); sh.absarc(-0.36 * s, -0.04 * s, 0.25 * s, Math.PI / 2.4, Math.PI * 1.32, false); sh.closePath(); return sh; },
           scale: (s) => { const sh = new THREE.Shape(); sh.moveTo(0, -0.58 * s); sh.quadraticCurveTo(0.5 * s, -0.2 * s, 0.44 * s, 0.22 * s); sh.quadraticCurveTo(0.3 * s, 0.5 * s, 0, 0.48 * s); sh.quadraticCurveTo(-0.3 * s, 0.5 * s, -0.44 * s, 0.22 * s); sh.quadraticCurveTo(-0.5 * s, -0.2 * s, 0, -0.58 * s); return sh; },
           star: (s) => poly([].concat(...ring(5, (a) => [[Math.sin(a) * 0.6 * s, Math.cos(a) * 0.6 * s], [Math.sin(a + Math.PI / 5) * 0.34 * s, Math.cos(a + Math.PI / 5) * 0.34 * s]]))),
+          key: (s) => { const sh = new THREE.Shape(), x = 0.37 * s, y = 0.5 * s, r = 0.12 * s; sh.moveTo(-x + r, -y); sh.lineTo(x - r, -y); sh.quadraticCurveTo(x, -y, x, -y + r); sh.lineTo(x, y - r); sh.quadraticCurveTo(x, y, x - r, y); sh.lineTo(-x + r, y); sh.quadraticCurveTo(-x, y, -x, y - r); sh.lineTo(-x, -y + r); sh.quadraticCurveTo(-x, -y, -x + r, -y); return sh; },
         };
         const shapeOf = SHAPES[PP.shield] || heater, rims = PP.shieldRims || ['#b02a3a', '#2d5fb8', '#2a8a5a'];
         const shields = [0, 1, 2].map((k) => {
           const q = group(g, (k - 1) * 1.3, DAIS + 0.56, 0.86); q.rotation.x = -0.3;
           add(q, new THREE.ExtrudeGeometry(shapeOf(1), { depth: 0.07, bevelEnabled: false, curveSegments: 10 }), std(rims[k], PP.shieldMetal || 0.3, 0.45, { flatShading: PP.shield === 'stone' || PP.shield === 'hex' }), 0, 0, -0.07);
           const fm = glowing(PP.shieldFace || '#f1e6c8', 0.1, { rough: 0.5, tint: 0.95, to: '#e05200' }); pickable(add(q, new THREE.ShapeGeometry(shapeOf(PP.shield === 'star' ? 0.78 : 0.82), 10), fm, 0, 0.005, 0.004, { cast: false }), { kind: 'shield', k });
-          add(g, new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), M.woodDark, (k - 1) * 1.3, DAIS + 0.3, 0.62).rotation.x = 0.5;
+          if (LAND && LAND.target) LAND.target(q, k, g, (k - 1) * 1.3, { DAIS }); else add(g, new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), M.woodDark, (k - 1) * 1.3, DAIS + 0.3, 0.62).rotation.x = 0.5;
           q.userData = { mat: fm, labelG: group(q), hitAt: -9 }; return q;
         });
         R4.shieldWord = PP.shield ? null : 'shield';   // the castle's targets are shields; other chapters' are named by their letters
@@ -641,13 +667,17 @@
       {
         const g = props[4];
         const slabG = extrude([[-2.8, -1.6], [2.76, -1.6], [2.96, 0.2], [2.52, 1.1], [0.9, 1.3], [-1.3, 1.2], [-2.62, 1.08], [-2.96, 0.1]], [], 0.6); slabG.translate(0, 0, -0.6);
-        add(g, slabG, facet(PP.slab || C.ice, PP.slab ? 0.75 : 0.3, { emissive: '#2a6a8a', emissiveIntensity: 0.0 }), 0, PY, -0.02);
+        // the board's back and the stand under the cards: an ice slab on an altar, or the chapter's own (with its own accents)
+        if (LAND && LAND.termsStand) LAND.termsStand(g, { PW, PH, PY });
+        else {
+          add(g, slabG, facet(PP.slab || C.ice, PP.slab ? 0.75 : 0.3, { emissive: '#2a6a8a', emissiveIntensity: 0.0 }), 0, PY, -0.02);
+          accent(g, -2.9, 1.0, -0.3, 1.1, M_CYAN, 51, 4); accent(g, 2.95, 1.0, -0.3, 0.9, M_VIOLET, 52, 4);
+          add(g, K.roundedBox(5.3, 0.5, 1.5, 0.05, 2), M.stone, 0, 0.25, 0.3); add(g, box(5.5, 0.12, 1.7), M.stoneDark, 0, 0.06, 0.3); add(g, box(5.0, 0.9, 0.5), M.stone, 0, 0.75, -0.05);
+        }
         add(g, K.roundedBox(PW, PH, 0.05, 0.04, 2), M.frost, 0, PY, 0.0);
-        accent(g, -2.9, 1.0, -0.3, 1.1, M_CYAN, 51, 4); accent(g, 2.95, 1.0, -0.3, 0.9, M_VIOLET, 52, 4);
         const face = group(g, 0, PY, 0.027), sf = staff(face, -2.15, 4.3, -0.55);
-        add(g, K.roundedBox(5.3, 0.5, 1.5, 0.05, 2), M.stone, 0, 0.25, 0.3); add(g, box(5.5, 0.12, 1.7), M.stoneDark, 0, 0.06, 0.3); add(g, box(5.0, 0.9, 0.5), M.stone, 0, 0.75, -0.05);
         const deck = group(g, 0, 1.02, 0.55); deck.rotation.x = -0.5;
-        add(deck, K.roundedBox(5.0, 1.0, 0.14, 0.04, 2), M.stoneDark, 0, 0, -0.04); add(deck, K.roundedRect(4.84, 0.84, 0.04), std('#3d2a66', 0, 0.8), 0, 0, 0.034, { cast: false });
+        add(deck, K.roundedBox(5.0, 1.0, 0.14, 0.04, 2), (LAND && LAND.deckM) || M.stoneDark, 0, 0, -0.04); add(deck, K.roundedRect(4.84, 0.84, 0.04), std(CLAYED ? PP.glass : '#3d2a66', 0, 0.8), 0, 0, 0.034, { cast: false });
         for (let k = 0; k < 8; k++) {
           const w = 1.08, h = 0.31, tb = new THREE.Group(), mat = glowing(C.parch, 0.22, { rough: 0.7, tint: 0.92 });
           const plate = add(tb, K.roundedBox(w + 0.06, h + 0.06, 0.03, 0.02, 2), M.goldSmooth, 0, 0, -0.012), body = add(tb, K.roundedBox(w, h, 0.045, 0.02, 2), mat);
@@ -661,9 +691,9 @@
         restLocal[4] = [2.9, PY + 1.35, 1.1];
       }
 
-      // ---- 6. Key Signatures (Units 7-12): a stone gate holds a staff with the signature; four golden keys hang below it
+      // ---- 6. Key Signatures: a stone gate holds a staff with the signature; four golden keys hang below it
       const R6 = {};
-      if (CH.keys) {
+      if (KEYS) {
         const g = props[5];
         // (kept low and set back, so the island's title banner stays clear in front of the lintel)
         for (const sx of [-1, 1]) { add(g, box(0.62, 3.85, 0.7), M.stone, sx * (PW / 2 + 0.42), 1.925, -0.3); add(g, box(0.8, 0.3, 0.86), M.stoneDark, sx * (PW / 2 + 0.42), 3.95, -0.3); }
@@ -671,7 +701,7 @@
         const arch = add(g, new THREE.TorusGeometry(PW / 2 + 0.1, 0.16, 6, 20, Math.PI), M.gold, 0, 3.35, -0.35); arch.scale.y = 0.18;
         add(g, K.roundedBox(PW + 0.2, PH + 0.3, 0.12, 0.04, 2), M.stoneDark, 0, PY + 0.05, -0.12);
         const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, PH + 0.1, 0.05, 0.04, 2), panelM, 0, PY + 0.05, 0);
-        const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.35);
+        const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.2);
         const lock = group(g, 0, 0.7, 0.05); add(lock, K.roundedBox(0.9, 0.7, 0.12, 0.05, 2), M.gold); add(lock, cylZ(0.09, 0.14, 10), M.ink, 0, 0.08, 0.04); add(lock, box(0.08, 0.2, 0.14), M.ink, 0, -0.08, 0.04);
         add(g, box(5.0, 0.07, 0.07), M.woodDark, 0, 2.12, 0.75);
         const keys = [0, 1, 2, 3].map((k) => {
@@ -688,19 +718,34 @@
         restLocal[5] = [2.9, PY + 1.5, 1.1];
       }
 
+      // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
+      GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
+      isl.forEach((b) => {
+        if (!GAMES[b.game].soon) return;
+        const g = group(b.g, 0, 0, 0);
+        for (const sx of [-1, 1]) add(g, box(0.2, PY + 0.75, 0.2), M.woodDark, sx * 1.55, (PY + 0.75) / 2, -0.12);
+        add(g, K.roundedBox(4.1, 1.3, 0.16, 0.06, 2), M.wood, 0, PY, 0); add(g, K.roundedBox(3.84, 1.04, 0.05, 0.04, 2), M.parch, 0, PY, 0.08);
+        text(g, 'Coming soon', 0, PY, 0.115, { height: 0.46, face: CINZEL_B, maxW: 3.4 });
+      });
+
       // the chapter dresses the props with its own small details: on top of posts and pillars, and hanging from rods and lintels
       if (LAND && LAND.dress) LAND.dress({
         top: [[props[0], -(PW / 2 + 0.34), DAIS + 3.3, -0.14], [props[0], PW / 2 + 0.34, DAIS + 3.3, -0.14], [props[1], -1.6, PY + 1.36, -0.4], [props[1], 1.5, PY + 1.4, -0.4],
-          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(CH.keys ? [[props[5], -(PW / 2 + 0.42), 4.1, -0.3], [props[5], PW / 2 + 0.42, 4.1, -0.3]] : [])],
+          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(KEYS ? [[props[5], -(PW / 2 + 0.42), 4.1, -0.3], [props[5], PW / 2 + 0.42, 4.1, -0.3]] : [])],
         hang: [[props[0], -1.7, PY + PH / 2 + 0.06, 0.06], [props[0], -0.55, PY + PH / 2 + 0.06, 0.06], [props[0], 0.6, PY + PH / 2 + 0.06, 0.06], [props[0], 1.75, PY + PH / 2 + 0.06, 0.06],
-          ...(CH.keys ? [[props[5], -2.95, 3.45, -0.3], [props[5], 2.95, 3.45, -0.3]] : [])],
+          ...(KEYS ? [[props[5], -2.95, 3.45, -0.3], [props[5], 2.95, 3.45, -0.3]] : [])],
       });
 
       // ------------------------------------------------------------ between and around the islands
+      // stepping stones, three to each gap. In the clay chapters they stand out in front, in the gap between one island's perch and
+      // the next island, rising like a stair, and the dragon hops up them (STEPS: each stone and the height of its top)
+      const STEPS = [];
       for (let i = 0; i < NS - 1; i++) for (let k = 1; k <= 3; k++) {
-        const f = 0.12 + 0.21 * k, a = A0 + (i + f) * DA, r = RAD + 0.4 + 0.8 * Math.sin(k * 2.1 + i), y = (i + f) * STEP - 0.25 + 0.2 * Math.sin(k * 1.3 + i * 2);
-        const s = LAND ? LAND.step(r * Math.sin(a), y, r * Math.cos(a), i * 3 + k) : add(scene, new THREE.CylinderGeometry(0.55, 0.3, 0.3, 6), k % 2 ? M.stone : M.rock, r * Math.sin(a), y, r * Math.cos(a)); if (!LAND) s.rotation.y = k + i; s.scale.setScalar(0.8 + 0.4 * K.hash(i, k));
-        anims.push((t) => { s.position.y = y + 0.07 * Math.sin(t * 1.1 + k * 1.9 + i); });
+        const f = CLAYED ? 0.3 + 0.1 * k : 0.12 + 0.21 * k, a = A0 + (i + f) * DA, r = CLAYED ? RAD + (TALL ? 3.6 : 3.1) + 0.25 * Math.sin(k * 2.1 + i) : RAD + 0.4 + 0.8 * Math.sin(k * 2.1 + i);
+        const y = CLAYED ? i * STEP + PERCH_H + 0.2 + 0.45 * (k - 1) : (i + f) * STEP - 0.25 + 0.2 * Math.sin(k * 1.3 + i * 2);
+        const s = LAND ? LAND.step(r * Math.sin(a), y, r * Math.cos(a), i * 3 + k) : add(scene, new THREE.CylinderGeometry(0.55, 0.3, 0.3, 6), k % 2 ? M.stone : M.rock, r * Math.sin(a), y, r * Math.cos(a)); if (!LAND) s.rotation.y = k + i; s.scale.setScalar(CLAYED ? 0.85 + 0.2 * K.hash(i, k) : 0.8 + 0.4 * K.hash(i, k));
+        if (CLAYED) { s.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(s); (STEPS[i] = STEPS[i] || []).push({ s, top: bb.max.y - s.position.y }); }
+        anims.push(CLAYED ? (t) => { s.position.y = y + 0.07 * Math.sin(CLAY.pose(t) * 1.1 + k * 1.9 + i); } : (t) => { s.position.y = y + 0.07 * Math.sin(t * 1.1 + k * 1.9 + i); });
       }
       const rocklet = LAND ? LAND.rocklet : (a, r, y, size, seed, trees = 2) => { const g = group(scene, r * Math.sin(a), y, r * Math.cos(a)); g.rotation.y = seed; islet(g, size, size * 1.7, seed); for (let k = 0; k < trees; k++) pine(g, (K.hash(seed, k) - 0.5) * size, 0, (K.hash(seed, k + 4) - 0.5) * size, size * (0.5 + 0.4 * K.hash(seed, k + 8)), k); if (seed % 2) shards(g, size * 0.4, 0, size * 0.3, size * 0.4, seed % 4 === 1 ? M_CYAN : M_VIOLET, seed); anims.push((t) => { g.position.y = y + 0.25 * Math.sin(t * 0.5 + seed); }); return g; };
       for (let i = 0; i < NS - 1; i += 2) rocklet(A0 + (i + 0.5) * DA, RAD + (TALL ? 8.5 : 6.5), (i + 0.5) * STEP - 2.6, 0.95, 60 + i, 1);
@@ -749,37 +794,154 @@
       }
       }
 
-      // ------------------------------------------------------------ the wisp: on the flights it keeps the movie's path; on an island it goes where the player acts
+      // ------------------------------------------------------------ the clay chapters: the game's own props turned to clay, and the perch as every game's rest spot
+      if (CLAYED) {
+        M.parch.map = null; M.parch.color.set(LOOK.P.page[0]);
+        const seen = new Set();
+        scene.traverse((o) => {
+          const m = o.isMesh && !o.userData.isLabel ? o.material : null;
+          if (!m || seen.has(m) || !m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.userData.clay || m.map || m.vertexColors) return; seen.add(m);
+          const c = m.color, l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+          m.flatShading = false; m.metalness = 0; m.roughness = Math.max(m.roughness, 0.5);
+          CLAY.patch(m, { lite: true, tile: 1.2, bump: 0.005, lump: 0, marbleAmount: l < 0.02 ? 0 : 0.3 });
+        });
+        for (let k = 0; k < 6; k++) restLocal[k] = [PERCH[0], PERCH_H, PERCH[2]];
+      }
+
+      // ------------------------------------------------------------ the guide. The wisp: on the flights it keeps the movie's path; on an island it goes where the
+      // player acts. In the clay chapters the little dragon does the wisp's jobs (DRG, below): it waits on its perch, hops up the stones to the next
+      // island, and flutters over to whatever the player touches.
       const WS = { pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t0: -9, dur: 0.3, lift: 0.25, free: false, hist: [] };
-      const wispTo = (v, dur = 0.32, lift = 0.25) => { WS.from.copy(WS.pos); WS.to.copy(v); WS.t0 = G.t; WS.dur = dur; WS.lift = lift; WS.free = true; };
+      let DRG = null;
+      const wispTo = (v, dur = 0.32, lift = 0.25) => { WS.from.copy(WS.pos); WS.to.copy(v); WS.t0 = G.t; WS.dur = dur; WS.lift = lift; WS.free = true; if (DRG) DRG.go(v, dur, lift); };
       const restOf = (i) => isl[i].g.localToWorld(new THREE.Vector3(...restLocal[isl[i].game]));
+      // the climb to island j: the dragon hops there over the stones (returns when each hop lands, in seconds from now); the wisp flies
+      const hopTo = (j, dur) => { wispTo(restOf(j), dur, 2.2); return DRG ? DRG.hop(j, dur) : []; };
+      // a point between A and B round the landmark (angle, radius and height each in step), so long flights curve with the stair
+      const cylL = (A, B, e, out) => { const a0 = Math.atan2(A.x, A.z), a1 = Math.atan2(B.x, B.z), r = K.lerp(Math.hypot(A.x, A.z), Math.hypot(B.x, B.z), e), a = a0 + ((((a1 - a0) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * e; return out.set(Math.sin(a) * r, K.lerp(A.y, B.y, e), Math.cos(a) * r); };
       const haloTex = K.canvasTex(128, 128, (ctx, w) => { const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(170,245,255,0.75)'); g.addColorStop(0.5, 'rgba(90,200,255,0.2)'); g.addColorStop(1, 'rgba(60,140,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, w); });
       const wisp = group(scene), wCore = add(wisp, new THREE.SphereGeometry(0.055, 12, 8), basic('#eaffff', 2.2), 0, 0, 0, { cast: false }); wCore.receiveShadow = false;
       const haloM = new THREE.SpriteMaterial({ map: haloTex, color: new THREE.Color('#9ff4ff').multiplyScalar(0.55), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }); haloM.userData = { c0: haloM.color.clone(), o0: 1 }; basics.push(haloM);
       const halo = new THREE.Sprite(haloM); halo.scale.setScalar(0.42); wisp.add(halo);
       const wLight = new THREE.PointLight('#a8f4ff', 0, 5, 1.6); wisp.add(wLight);
       const TRAIL = 44, trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), basic('#aef6ff', 2.6), TRAIL); trail.frustumCulled = false; trail.castShadow = false; scene.add(trail);
-      const BURST = 14, burst = new THREE.InstancedMesh(OCTA, basic('#fff0b0', 3), 5 * BURST); burst.frustumCulled = false; burst.castShadow = false; scene.add(burst);
+      // the burst when an island is done: sparks of light, or in clay a pop of confetti in the five chapters' colours
+      const BURST = 14, burst = new THREE.InstancedMesh(CLAYED ? new THREE.CylinderGeometry(1.4, 1.4, 0.35, 10) : OCTA, CLAYED ? CLAY.mat('#ffffff', { lite: true, marbleAmount: 0, tile: 0.6 }) : basic('#fff0b0', 3), sparks.length * BURST); burst.frustumCulled = false; burst.castShadow = false; scene.add(burst);
+      const CONF = ['#de3a26', '#f4ad08', '#12808a', '#7a5ad0', '#4f9a3a'].map((c) => new THREE.Color(c));
+      if (CLAYED) for (let j = 0; j < burst.count; j++) burst.setColorAt(j, CONF[j % 5]);
       const MOTES = 110, motes = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), basic('#ffe8b0', 2.4), MOTES); motes.frustumCulled = false; motes.castShadow = false; scene.add(motes);
+      if (CLAYED) { wisp.visible = trail.visible = motes.visible = false; }
       R1.moving = [props[0], wisp];
       scene.updateMatrixWorld(true); WS.pos.copy(restOf(0));
       const moteHome = Array.from({ length: MOTES }, (_, k) => isl[k % NS].g.localToWorld(new THREE.Vector3((K.hash(k, 41) - 0.5) * 11, 0.4 + K.hash(k, 42) * 5.2, -3 + K.hash(k, 43) * 5.4)));
+      const burstAt = (t) => {
+        sparks.forEach((c, i) => { for (let j = 0; j < BURST; j++) {
+          const d0 = G.doneAt[i], u = d0 < 0 ? 0 : K.clamp((t - d0) / (0.75 + 0.3 * K.hash(i, j))), e = K.ease.out(u), a = j / BURST * Math.PI * 2 + i, el = (K.hash(j, i + 3) - 0.3) * 1.6, d = 0.5 + 0.7 * K.hash(j, i + 5);
+          K.place(burst, i * BURST + j, [c.x + Math.cos(a) * Math.cos(el) * d * e, c.y + Math.sin(el) * d * e - 0.5 * u * u, c.z + Math.sin(a) * Math.cos(el) * d * e * 0.6 + 0.2 * e], [u * 5, u * 7 + j, 0], u <= 0 || u >= 1 ? 0.0001 : 0.05 * Math.sin(u * Math.PI));
+        } });
+        burst.instanceMatrix.needsUpdate = true;
+      };
+
+      // the dragon (makeDragon, clay-cast.js). It is posed on twos, like all the clay: it moves and changes pose 15 times a second.
+      // On its perch it breathes, blinks and looks about; it hops up the stones to the next island (a crouch, an arc with its feet
+      // tucked, a squash on landing; the last hop a flapping glide across the front of the island to its perch); touched things get a
+      // flutter beside them (to the right, a little lower and out in front, so the thing stays in sight); a right answer gets its arms
+      // up, a wrong one a puff of smoke; at the summit it flies up onto the landmark and cheers.
+      if (CLAYED) DRG = (() => {
+        const D = makeDragon({ lite: true }), g = D.g; g.scale.setScalar(0.85); scene.add(g);
+        const HOV = [0.55, -0.2, 0.62];
+        const F = { from: new THREE.Vector3(), to: new THREE.Vector3(), t0: -9, dur: 0, lift: 0, perch: true, still: true, land: -9, isl: 0, hop: null, reactAt: -9, ok: true, sum: null, tq: -1, yaw: isl[0].a - 0.45 };
+        const feet = new THREE.Vector3().copy(WS.pos), tmp = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3();
+        const restIsl = (v) => isl.findIndex((b, i) => restOf(i).distanceToSquared(v) < 1e-4);
+        function go(v, dur, lift) {
+          const ri = restIsl(v), a = isl[G.island].a;
+          F.from.copy(feet); F.to.copy(v);
+          if (ri < 0) F.to.add(tmp.set(Math.cos(a) * HOV[0] + Math.sin(a) * HOV[2], HOV[1], -Math.sin(a) * HOV[0] + Math.cos(a) * HOV[2]));
+          F.t0 = G.t; F.dur = dur; F.perch = ri >= 0; if (ri >= 0) F.isl = ri; F.hop = null;
+          const far = F.from.distanceTo(F.to); F.still = far < 0.05; F.lift = Math.max(ri >= 0 ? 0.35 : 0.2, Math.min(lift, far > 4 ? 1.2 : 0.6));
+          F.land = ri >= 0 && !F.still ? G.t + dur : F.land;
+        }
+        function hop(j, dur) {
+          const st = STEPS[j - 1]; if (!st) return [];
+          const w = [0.2, 0.17, 0.17, 0.46], ts = [0]; w.forEach((x) => ts.push(ts[ts.length - 1] + x * dur));
+          F.hop = { t0: G.t, pts: [feet.clone(), ...st, restOf(j)], ts, h: [0.55, 0.5, 0.5, 1.4] }; F.perch = true; F.isl = j; F.still = true; F.to.copy(restOf(j)); F.land = -9;
+          return ts.slice(1).map((b, k) => ts[k] + 0.86 * (b - ts[k]));
+        }
+        const ptOf = (p, out) => (p.isVector3 ? out.copy(p) : out.copy(p.s.position).add(tmp.set(0, p.top, 0)));
+        const blink = (tq) => { const n = Math.floor(tq / 2.6), bt = n * 2.6 + 0.4 + 1.6 * K.hash(n, 17); return tq >= bt && tq < bt + 0.14 ? 1 : 0; };
+        const turn = (to, k) => { F.yaw += ((((to - F.yaw) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * k; };
+        function update(t) {
+          const tq = CLAY.pose(t); if (tq === F.tq) return; F.tq = tq;
+          const beat = (hz) => Math.sin(tq * Math.PI * 2 * hz);
+          let P = {}, yawT = null, k = 0.4;
+          if (!WS.free) { feet.copy(WS.pos); F.hop = null; F.sum = null; F.perch = F.still = true; F.from.copy(feet); F.to.copy(feet); F.land = -9; const ri = restIsl(feet); if (ri >= 0) F.isl = ri; }
+          if (G.mode === 'summit' && SIG.summit && !F.sum) F.sum = { t0: CLAY.pose(G.summitAt + 0.5), from: feet.clone(), to: new THREE.Vector3(...SIG.summit.spot) };
+          const SU = F.sum, H = F.hop;
+          if (SU) {
+            // the summit: up onto the landmark, then cheering, bouncing on the spot
+            const e = K.seg(tq, SU.t0, SU.t0 + 2.4, K.ease.inOut), q = tq - SU.t0 - 2.4;
+            if (e < 1) { cylL(SU.from, SU.to, e, feet); feet.y += 3.5 * Math.sin(e * Math.PI); P = { spread: 1, wing: 0.6 * beat(3.75), tuck: e > 0 ? 1 : 0, pitch: 0.2 }; yawT = Math.atan2(SU.to.x - SU.from.x, SU.to.z - SU.from.z); }
+            else { const b = Math.abs(beat(1.5)); feet.copy(SU.to); feet.y += 0.18 * b; P = { cheer: 1, spread: 1, wing: 0.4 + 0.3 * beat(1.5), squash: q < 0.3 ? -0.3 * (1 - q / 0.3) : 0.12 * b - 0.05, head: [0, 0.3], tail: 0.4 * beat(0.75), blink: blink(tq) }; yawT = SIG.summit.out + 0.75; }
+          } else if (H && tq < H.t0 + H.ts[H.ts.length - 1]) {
+            // a hop: crouch, arc (feet tucked), land with a squash; the last one a flapping glide to the perch
+            const e = Math.max(0, tq - H.t0); let n = 0; while (n < H.ts.length - 2 && e >= H.ts[n + 1]) n++;
+            const u = K.clamp((e - H.ts[n]) / (H.ts[n + 1] - H.ts[n])), glide = n === H.ts.length - 2;
+            ptOf(H.pts[n], P0); ptOf(H.pts[n + 1], P1);
+            if (u < 0.16) { const q = u / 0.16; feet.copy(P0); P = { squash: -0.28 * Math.sin(q * Math.PI / 2), spread: 0.45, pitch: 0.2 * q, wing: -0.1 }; }
+            else if (u < 0.86) { const q = (u - 0.16) / 0.7; feet.copy(P0).lerp(P1, glide ? q : K.ease.inOut(q)); feet.y += H.h[n] * 4 * q * (1 - q); P = { squash: Math.max(0, 0.2 - q * 0.6), spread: 1, wing: glide ? 0.6 * beat(3.75) : 0.55 - 0.7 * q, tuck: 1, pitch: 0.18, cheer: glide ? 0 : 0.2, tail: -0.2 }; }
+            else { const q = (u - 0.86) / 0.14; feet.copy(P1); P = { squash: -0.3 * (1 - q), spread: 0.8 - 0.4 * q, wing: 0.2, pitch: 0.1 * (1 - q) }; }
+            yawT = Math.atan2(P1.x - P0.x, P1.z - P0.z); k = 0.55;
+            if (glide && u >= 0.86) yawT = isl[F.isl].a - 0.45;
+          } else {
+            if (H) { F.hop = null; F.land = -9; }
+            const e = WS.free && F.dur > 0 && !F.still ? K.seg(tq, F.t0, F.t0 + F.dur, K.ease.inOut) : 1;
+            if (e < 1) { cylL(F.from, F.to, e, feet); feet.y += F.lift * Math.sin(e * Math.PI); P = { spread: 1, wing: 0.6 * beat(3.75), tuck: 1, pitch: 0.22 }; yawT = Math.atan2(F.to.x - F.from.x, F.to.z - F.from.z); }
+            else if (F.perch) {
+              const l = F.land > -9 && tq >= F.land ? 1 - K.seg(tq, F.land, F.land + 0.3) : 0; feet.copy(F.to);
+              P = { spread: 0.25, squash: 0.025 * beat(0.45) - 0.3 * l, head: [0.15 + 0.12 * Math.sin(tq * 0.7), 0.05], tail: 0.25 * Math.sin(tq * 1.9), blink: blink(tq) }; yawT = isl[F.isl].a - 0.45;
+            } else {
+              feet.copy(F.to); feet.y += 0.05 * beat(1.875);
+              P = { spread: 1, wing: 0.55 * beat(3.75), tuck: 0.6, pitch: 0.18, head: [0.1, -0.3], reach: 0.8 }; yawT = isl[G.island].a - 0.9;
+            }
+            // the answer: arms up for a right one; a puff of smoke and a shake of the head for a wrong one
+            const r = tq - F.reactAt;
+            if (r >= 0 && r < 0.9) {
+              if (F.ok) { P.cheer = r < 0.7 ? Math.min(1, r / 0.2) : (0.9 - r) / 0.2; P.squash = (P.squash || 0) + 0.12 * Math.abs(Math.sin(r * Math.PI * 3)); }
+              else { P.puff = Math.sin(r / 0.9 * Math.PI); P.head = [0.35 * Math.sin(r * Math.PI * 6), -0.15]; P.blink = 0.5; }
+            }
+          }
+          g.position.copy(feet); turn(yawT == null ? F.yaw : yawT, k); g.rotation.y = F.yaw; D.pose(P);
+        }
+        const react = (ok) => { F.reactAt = CLAY.pose(G.t) + 1 / CLAY.POSES; F.ok = ok; };
+        return { go, hop, update, react, g };
+      })();
+      if (DRG) {
+        // the dragon reacts to every answer (the scenery may listen as well)
+        const oR = SIG.onRight, oW = SIG.onWrong;
+        SIG.onRight = (...a) => { DRG.react(true); if (oR) oR(...a); }; SIG.onWrong = (...a) => { DRG.react(false); if (oW) oW(...a); };
+        // the summit's camera: it follows the dragon up from the last island, then comes round in close as it cheers on top
+        if (SIG.summit && SIG.summit.spot) {
+          const SM = SIG.summit, sp = new THREE.Vector3(...SM.spot), last = restOf(NS - 1), dd = SM.dist || 6.2, tg = new THREE.Vector3();
+          SM.cam = (u) => {
+            const f = K.ease.inOut(K.seg(u, 0.03, 0.38)), a = SM.out + 0.95 + 0.3 * (u - 0.5), d = K.lerp(15, dd, K.ease.inOut(K.seg(u, 0.05, 0.55)));
+            cylL(last, sp, f, tg); tg.y += 0.8 + 3.5 * Math.sin(f * Math.PI);
+            return { pos: [tg.x + Math.sin(a) * d, tg.y + K.lerp(3.5, 0.15, f), tg.z + Math.cos(a) * d], aim: tg.toArray() };
+          };
+        }
+      }
       let lastHist = -1;
       const air = (t) => {
         if (WS.free) {
           const e = K.seg(t, WS.t0, WS.t0 + WS.dur, K.ease.inOut);
           WS.pos.copy(WS.from).lerp(WS.to, e); WS.pos.y += WS.lift * Math.sin(e * Math.PI);
         }
+        if (DRG) { DRG.update(t); if (!S.moving) burstAt(CLAY.pose(t)); return; }
         const w = wisp.position.copy(WS.pos); w.x += 0.025 * Math.sin(t * 5.3); w.y += 0.03 * Math.sin(t * 4.1 + 1);
         if (S.moving) return;   // Read Rhythms: the wisp alone, no trail or motes
         if (t !== lastHist) { WS.hist.unshift(w.clone()); if (WS.hist.length > TRAIL) WS.hist.length = TRAIL; lastHist = t; }
         for (let j = 0; j < TRAIL; j++) { const p = WS.hist[Math.min(WS.hist.length - 1, j)] || w, s = 0.036 * (1 - j / TRAIL); K.place(trail, j, [p.x + 0.02 * Math.sin(j * 2.1 + t * 9), p.y + 0.02 * Math.cos(j * 1.7 + t * 8), p.z], null, s); }
         trail.instanceMatrix.needsUpdate = true;
-        sparks.forEach((c, i) => { for (let j = 0; j < BURST; j++) {
-          const d0 = G.doneAt[i], u = d0 < 0 ? 0 : K.clamp((t - d0) / (0.75 + 0.3 * K.hash(i, j))), e = K.ease.out(u), a = j / BURST * Math.PI * 2 + i, el = (K.hash(j, i + 3) - 0.3) * 1.6, d = 0.5 + 0.7 * K.hash(j, i + 5);
-          K.place(burst, i * BURST + j, [c.x + Math.cos(a) * Math.cos(el) * d * e, c.y + Math.sin(el) * d * e - 0.5 * u * u, c.z + Math.sin(a) * Math.cos(el) * d * e * 0.6 + 0.2 * e], [u * 5, u * 7 + j, 0], u <= 0 || u >= 1 ? 0.0001 : 0.05 * Math.sin(u * Math.PI));
-        } });
-        burst.instanceMatrix.needsUpdate = true;
+        burstAt(t);
         moteHome.forEach((h, k) => K.place(motes, k, [h.x + 0.5 * Math.sin(t * 0.4 + k), h.y + 0.35 * Math.sin(t * 0.55 + k * 2.3), h.z + 0.5 * Math.cos(t * 0.33 + k * 1.3)], null, 0.022 * (0.6 + 0.4 * Math.sin(t * 2.2 + k * 4.1))));
         motes.instanceMatrix.needsUpdate = true;
       };
@@ -789,6 +951,7 @@
       const L2W = (i, v) => new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(isl[i].g.matrixWorld);
       const shotL = (i, k) => {
         if (TALL) { const d = (5.3 + 0.5) / (2 * tanH) + 0.5 - 0.6 * k, side = -0.15 + 0.3 * k, ay = 0.95; return { pos: [side * 3, ay + 2.3 - 0.2 * k, d], aim: [0, ay, 0] }; }
+        if (CLAYED) return { pos: [-0.55 + 1.8 * k, 2.7 - 0.1 * k, 10.5 - 0.5 * k], aim: [0.35, 2.1, 0] };
         const d = 9.6 - 0.5 * k, side = -0.9 + 1.8 * k;
         return { pos: [side, 2.6 - 0.1 * k, d], aim: [0, 2.2, 0] };
       };
@@ -828,8 +991,10 @@
       }
 
       // ================================================================ the game
-      const R = S.R, BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, WS, bump, LET });
+      const R = S.R;
+      if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
+      const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {
@@ -847,7 +1012,7 @@
           for (const m of lumText) m.emissiveIntensity = m.userData.glow * day;
           for (const m of basics) { m.color.copy(m.userData.c0).multiplyScalar(day); if (m.transparent && m.blending === THREE.NormalBlending) m.opacity = m.userData.o0 * day; }
           sun.intensity = BASE.sun * day; hemi.intensity = BASE.hemi * day; scene.environmentIntensity = BASE.env * day; scene.fog.color.copy(FOG).multiplyScalar(day);
-          wLight.intensity = 1.2 * day; wisp.visible = day > 0.02;
+          wLight.intensity = DRG ? 0 : 1.2 * day; wisp.visible = !DRG && day > 0.02;
           // the finish is made of light: it keeps the bloom, a little vignette and the grain
           R.vignette = K.lerp(0.22, BASE.vignette, day); R.grain = BASE.grain * (0.5 + 0.5 * day); R.bloom = K.lerp(0.62, BASE.bloom, day); R.ca = BASE.ca * day;
           const tau = et >= 0 ? et : G.tau;

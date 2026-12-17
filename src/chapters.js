@@ -4,13 +4,13 @@
 // ?courseid=<n> picks the course, by its id on the backend (Band 1 is 1, Orchestra 1 is 2, Theory 1 is 5); Band 1 when absent.
 // The backend's course structure decides how many chapters it has and which games each plays (src/backend.js, src/stages.js),
 // and its course list which instruments it offers. Every course climbs the same twelve landmarks, in order.
-const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : 1;
+// With no student, a page plays ?courseid=, else DEFAULT_COURSE_ID, on that course's default instrument (the backend's
+// default_instrument_id for it, src/realm-play.js); the instrument menu can change it.
+const DEFAULT_COURSE_ID = 1;   // Band 1
+const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
-// the backend's instrument ids, as this game's instruments
-const INST_ID = { 1: 'flute', 2: 'trumpet', 3: 'violin', 4: 'cello', 5: 'bells', 6: 'clarinet', 7: 'saxophone', 8: 'tenorsaxophone', 9: 'trombone', 10: 'tuba',
-  11: 'fhorn', 12: 'bbhorn', 13: 'oboe', 14: 'baritone', 15: 'euphonium', 16: 'bassoon', 17: 'electricbass', 18: 'viola', 19: 'doublebass' };
 const UNITS = /*UNITS_DATA*/[];
 const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
 
@@ -93,7 +93,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 7, unit: 7, title: 'The Twin Towers', scene: 'towers', keys: ['G', 'C'],
+    n: 7, unit: 7, title: 'The Twin Towers', scene: 'towers',
     rhythm: { rests: true, eighths: true, ties: true, need: ['tie'] },   // course level 7: tied notes in 4/4
     // G major, a bright march between the towers: a pad under a brass tune, with wind
     music: {
@@ -104,7 +104,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 8, unit: 8, title: 'The Sky Harbour', scene: 'harbour', keys: ['G', 'C'],
+    n: 8, unit: 8, title: 'The Sky Harbour', scene: 'harbour',
     rhythm: { rests: true, eighths: true, ties: true, meter: 3, need: ['tie'] },   // course level 8: tied notes in 3/4
     // C major, a windy waltz among the airships: a pad under a flute tune, with wind
     music: {
@@ -115,7 +115,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 9, unit: 9, title: 'The Clocktower', scene: 'clock', keys: ['G', 'C', 'D'],
+    n: 9, unit: 9, title: 'The Clocktower', scene: 'clock',
     rhythm: { rests: true, eighths: true, ties: true, dots: true, need: ['dh'] },   // course level 9: dotted halves in 4/4
     // D major at sunset among the gears: a pad under a bell tune, with the clock's ticking
     music: {
@@ -126,7 +126,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 10, unit: 10, title: 'The Storm Peak', scene: 'storm', keys: ['G', 'C', 'D'],
+    n: 10, unit: 10, title: 'The Storm Peak', scene: 'storm',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, accents: true, meter: 2, need: ['dq'] },   // course level 10: tied notes and dotted quarters in 2/4
     // E minor in the storm: a pad under a low brass tune, with thunder
     music: {
@@ -137,7 +137,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 11, unit: 11, title: "The Dragon's Roost", scene: 'dragon', keys: ['G', 'C', 'D', 'F'],
+    n: 11, unit: 11, title: "The Dragon's Roost", scene: 'dragon',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, meter: 3, need: ['dq'] },   // course level 11: tied notes and dotted quarters in 3/4
     // C minor on the volcano: a dark pad under a brass tune, with the mountain's rumble
     music: {
@@ -148,7 +148,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 12, unit: 12, title: 'The Star Observatory', scene: 'stars', keys: ['G', 'C', 'D', 'F'],
+    n: 12, unit: 12, title: 'The Star Observatory', scene: 'stars',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, eighthRest: true, need: ['er'] },   // course level 12: tied notes, dotted quarters and the eighth rest in 4/4
     // home to B-flat for the finale, under the stars: a pad under a celesta tune, with sparkles
     music: {
@@ -167,6 +167,16 @@ CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
 const QTYPE = { read: 'read_notes', write: 'write_notes', play: 'play_notes', rhythm: 'read_rhythms', terms: 'terms_and_symbols' };
 const qtype = (t) => QTYPE[t] || t;
 const shownChapters = (levels) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || CHAPTERS.length)));
+// The theme (?theme=, the test page's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
+// (clay.js, clay-cast.js, clay-worlds.js, scene-clay.js). Dragon has five clay worlds; level n climbs world (n - 1) % 5 under
+// that world's name, and its finish keeps the light show of the Pixie chapter it stands in for (finale.js). Only the look
+// changes: the games, questions, scores and saved progress are the same in both.
+const THEME = params.get('theme') === 'dragon' ? 'dragon' : 'pixie';
+const CLAY_WORLD_LIST = [['metronome', 'Metronome Meadow'], ['volcano', 'Tuba Volcano'], ['drums', 'Drum Lagoon'], ['organ', 'Organ Glacier'], ['piano', 'Piano Key Tower']];
+if (THEME === 'dragon') {
+  CHAPTERS.forEach((c) => { const [scene, title] = CLAY_WORLD_LIST[(c.n - 1) % 5]; c.show = c.scene; c.scene = scene; c.title = title; });
+  document.documentElement.classList.add('dragon');
+}
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review

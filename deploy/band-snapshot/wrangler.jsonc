@@ -1,0 +1,17 @@
+{
+  // The "band-snapshot" Worker serves johnshawler.com/band/: a frozen copy of Music Adventures v42 (commit bc9101a), as the
+  // live game was on 2026-12-17. The page is public/band/index.html and must never be replaced or rebuilt; no release or
+  // publish script touches this folder. /band redirects to /band/. /band/test/ still forwards to the test page (deploy/forward).
+  // The copy still calls the course backend at its built-in address, so the backend can change what it shows.
+  // Deploy (only if this Worker is lost): npx wrangler deploy, in this folder.
+  "name": "band-snapshot",
+  "account_id": "2d73d5268dae20c95060c5c73f540af4",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "assets": { "directory": "public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  "routes": [
+    // (with any ?ch= and the like; /band/test/* is the more specific route of band-adventures-test, so it stays there)
+    { "pattern": "johnshawler.com/band*", "zone_name": "johnshawler.com" },
+    { "pattern": "johnshawler.com/band/*", "zone_name": "johnshawler.com" }
+  ]
+}
