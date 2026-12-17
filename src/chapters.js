@@ -11,9 +11,6 @@ const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('cour
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
-// the backend's instrument ids, as this game's instruments
-const INST_ID = { 1: 'flute', 2: 'trumpet', 3: 'violin', 4: 'cello', 5: 'bells', 6: 'clarinet', 7: 'saxophone', 8: 'tenorsaxophone', 9: 'trombone', 10: 'tuba',
-  11: 'fhorn', 12: 'bbhorn', 13: 'oboe', 14: 'baritone', 15: 'euphonium', 16: 'bassoon', 17: 'electricbass', 18: 'viola', 19: 'doublebass' };
 const UNITS = /*UNITS_DATA*/[];
 const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
 
@@ -96,7 +93,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 7, unit: 7, title: 'The Twin Towers', scene: 'towers', keys: ['G', 'C'],
+    n: 7, unit: 7, title: 'The Twin Towers', scene: 'towers',
     rhythm: { rests: true, eighths: true, ties: true, need: ['tie'] },   // course level 7: tied notes in 4/4
     // G major, a bright march between the towers: a pad under a brass tune, with wind
     music: {
@@ -107,7 +104,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 8, unit: 8, title: 'The Sky Harbour', scene: 'harbour', keys: ['G', 'C'],
+    n: 8, unit: 8, title: 'The Sky Harbour', scene: 'harbour',
     rhythm: { rests: true, eighths: true, ties: true, meter: 3, need: ['tie'] },   // course level 8: tied notes in 3/4
     // C major, a windy waltz among the airships: a pad under a flute tune, with wind
     music: {
@@ -118,7 +115,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 9, unit: 9, title: 'The Clocktower', scene: 'clock', keys: ['G', 'C', 'D'],
+    n: 9, unit: 9, title: 'The Clocktower', scene: 'clock',
     rhythm: { rests: true, eighths: true, ties: true, dots: true, need: ['dh'] },   // course level 9: dotted halves in 4/4
     // D major at sunset among the gears: a pad under a bell tune, with the clock's ticking
     music: {
@@ -129,7 +126,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 10, unit: 10, title: 'The Storm Peak', scene: 'storm', keys: ['G', 'C', 'D'],
+    n: 10, unit: 10, title: 'The Storm Peak', scene: 'storm',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, accents: true, meter: 2, need: ['dq'] },   // course level 10: tied notes and dotted quarters in 2/4
     // E minor in the storm: a pad under a low brass tune, with thunder
     music: {
@@ -140,7 +137,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 11, unit: 11, title: "The Dragon's Roost", scene: 'dragon', keys: ['G', 'C', 'D', 'F'],
+    n: 11, unit: 11, title: "The Dragon's Roost", scene: 'dragon',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, meter: 3, need: ['dq'] },   // course level 11: tied notes and dotted quarters in 3/4
     // C minor on the volcano: a dark pad under a brass tune, with the mountain's rumble
     music: {
@@ -151,7 +148,7 @@ const CHAPTERS = [
     },
   },
   {
-    n: 12, unit: 12, title: 'The Star Observatory', scene: 'stars', keys: ['G', 'C', 'D', 'F'],
+    n: 12, unit: 12, title: 'The Star Observatory', scene: 'stars',
     rhythm: { rests: true, eighths: true, ties: true, dottedQ: true, eighthRest: true, need: ['er'] },   // course level 12: tied notes, dotted quarters and the eighth rest in 4/4
     // home to B-flat for the finale, under the stars: a pad under a celesta tune, with sparkles
     music: {

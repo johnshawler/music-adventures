@@ -8,11 +8,14 @@
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
   // (on a climb only: the map fills its menu itself, src/realm-tail.js)
-  const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 4000))]);
+  const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 10000))]);
   const OPEN_LINE = `${COURSE_INFO ? COURSE_INFO.name + ' · ' : ''}Chapter ${CH.n}: ${CH.title}`;
   {
-    const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => INST_ID[i.id]).filter(Boolean);
-    const keep = INST.filter((i) => keys.includes(i.key)); if (keep.length) INST.splice(0, INST.length, ...keep);
+    // (matched by the instrument's key in the backend's catalogue; without both lists nobody can say which instrument is which)
+    const known = params.has('ch') && await Promise.race([LINK.instruments(), new Promise((r) => setTimeout(r, 10000))]);
+    const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => LINK.instKey(i.id)), keep = INST.filter((i) => keys.includes(i.key));
+    if (keep.length) INST.splice(0, INST.length, ...keep);
+    else if (params.has('ch')) window.HOLD = known && COURSE_INFO ? [`${COURSE_INFO.name} offers no instrument this game has.`, ''] : ['The backend did not say which instruments this course has.', 'Reload the page to try again.'];
   }
   const GAMES = [
     { key: 'read-rhythms', name: 'Read Rhythms', line: 'Tap and count rhythms in time', rounds: 3 },
@@ -20,8 +23,11 @@
     { key: 'write-notes', name: 'Write Notes', line: 'Drag notes to the correct spot on the staff', rounds: 5 },
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
-    // from Unit 7 a sixth game joins, so those climbs have 18 islands
-    ...(CH.keys ? [{ key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 }] : []),
+    { key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    // the Theory courses' games, not built yet: their islands have only a Coming soon sign (append new games; never reorder)
+    { key: 'read-solfege', name: 'Read Solfege', line: 'Coming soon', rounds: 3, soon: true },
+    { key: 'read-intervals', name: 'Read Intervals', line: 'Coming soon', rounds: 3, soon: true },
+    { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -32,7 +38,8 @@
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP]
   // (stages.js: with a student on the course backend, only the games for the question types the level offers).
   // Every game keeps its index (its props, R1-R6, and its saved best); one not played stays built but is never placed.
-  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, PLAN = await stagePlan(NP), NS = PLAN.count;
+  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, KEYS = PLAYED.includes(5), ALL_SOON = PLAYED.every((g) => GAMES[g].soon);
+  const PLAN = await stagePlan(NP, ALL_SOON ? Math.max(3, NP) : undefined), NS = PLAN.count;   // (KEYS: the Key Signatures gate is built only when played)
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
   // the ending: the world goes dark (dark0 to dark1) as the chapter's finish begins; the summary follows near T.end
@@ -684,9 +691,9 @@
         restLocal[4] = [2.9, PY + 1.35, 1.1];
       }
 
-      // ---- 6. Key Signatures (Units 7-12): a stone gate holds a staff with the signature; four golden keys hang below it
+      // ---- 6. Key Signatures: a stone gate holds a staff with the signature; four golden keys hang below it
       const R6 = {};
-      if (CH.keys) {
+      if (KEYS) {
         const g = props[5];
         // (kept low and set back, so the island's title banner stays clear in front of the lintel)
         for (const sx of [-1, 1]) { add(g, box(0.62, 3.85, 0.7), M.stone, sx * (PW / 2 + 0.42), 1.925, -0.3); add(g, box(0.8, 0.3, 0.86), M.stoneDark, sx * (PW / 2 + 0.42), 3.95, -0.3); }
@@ -694,7 +701,7 @@
         const arch = add(g, new THREE.TorusGeometry(PW / 2 + 0.1, 0.16, 6, 20, Math.PI), M.gold, 0, 3.35, -0.35); arch.scale.y = 0.18;
         add(g, K.roundedBox(PW + 0.2, PH + 0.3, 0.12, 0.04, 2), M.stoneDark, 0, PY + 0.05, -0.12);
         const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, PH + 0.1, 0.05, 0.04, 2), panelM, 0, PY + 0.05, 0);
-        const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.35);
+        const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.2);
         const lock = group(g, 0, 0.7, 0.05); add(lock, K.roundedBox(0.9, 0.7, 0.12, 0.05, 2), M.gold); add(lock, cylZ(0.09, 0.14, 10), M.ink, 0, 0.08, 0.04); add(lock, box(0.08, 0.2, 0.14), M.ink, 0, -0.08, 0.04);
         add(g, box(5.0, 0.07, 0.07), M.woodDark, 0, 2.12, 0.75);
         const keys = [0, 1, 2, 3].map((k) => {
@@ -711,12 +718,22 @@
         restLocal[5] = [2.9, PY + 1.5, 1.1];
       }
 
+      // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
+      GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
+      isl.forEach((b) => {
+        if (!GAMES[b.game].soon) return;
+        const g = group(b.g, 0, 0, 0);
+        for (const sx of [-1, 1]) add(g, box(0.2, PY + 0.75, 0.2), M.woodDark, sx * 1.55, (PY + 0.75) / 2, -0.12);
+        add(g, K.roundedBox(4.1, 1.3, 0.16, 0.06, 2), M.wood, 0, PY, 0); add(g, K.roundedBox(3.84, 1.04, 0.05, 0.04, 2), M.parch, 0, PY, 0.08);
+        text(g, 'Coming soon', 0, PY, 0.115, { height: 0.46, face: CINZEL_B, maxW: 3.4 });
+      });
+
       // the chapter dresses the props with its own small details: on top of posts and pillars, and hanging from rods and lintels
       if (LAND && LAND.dress) LAND.dress({
         top: [[props[0], -(PW / 2 + 0.34), DAIS + 3.3, -0.14], [props[0], PW / 2 + 0.34, DAIS + 3.3, -0.14], [props[1], -1.6, PY + 1.36, -0.4], [props[1], 1.5, PY + 1.4, -0.4],
-          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(CH.keys ? [[props[5], -(PW / 2 + 0.42), 4.1, -0.3], [props[5], PW / 2 + 0.42, 4.1, -0.3]] : [])],
+          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(KEYS ? [[props[5], -(PW / 2 + 0.42), 4.1, -0.3], [props[5], PW / 2 + 0.42, 4.1, -0.3]] : [])],
         hang: [[props[0], -1.7, PY + PH / 2 + 0.06, 0.06], [props[0], -0.55, PY + PH / 2 + 0.06, 0.06], [props[0], 0.6, PY + PH / 2 + 0.06, 0.06], [props[0], 1.75, PY + PH / 2 + 0.06, 0.06],
-          ...(CH.keys ? [[props[5], -2.95, 3.45, -0.3], [props[5], 2.95, 3.45, -0.3]] : [])],
+          ...(KEYS ? [[props[5], -2.95, 3.45, -0.3], [props[5], 2.95, 3.45, -0.3]] : [])],
       });
 
       // ------------------------------------------------------------ between and around the islands

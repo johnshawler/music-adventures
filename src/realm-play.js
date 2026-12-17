@@ -116,12 +116,13 @@ function createGame(E) {
 
   // ---------------------------------------------------------------- questions from the course backend (src/backend.js; the backend's guide is linked from docs/backend.md)
   // With a student chosen on the test page, each climb asks the backend for its questions: for every game the course has at this
-  // level (Key Signatures has no backend type), one question per round. A question the game cannot show (an unknown term, a note with
+  // level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, anon: false, noInst: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
-  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols'];   // the backend's question type for each game, in GAMES order (Key Signatures makes its own)
-  const SEQ = [null, 'finger', 'write', 'read', 'terms'];
+  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', 'read_keysigs'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
+  const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys'];
+  const STUCK = !!window.HOLD;   // the page can't play this level at all (stages.js, realm-game.js): keep its reason on the title
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
   const termOf = (id) => { const nm = flat(TERM_ALIAS[id] || id), i = TERMS.findIndex((t) => flat(t) === nm); return i >= 0 ? i : null; };
@@ -167,6 +168,7 @@ function createGame(E) {
       if (!q || qtype(q.activity) !== KINDS[g]) return null;   // a climb saved before the rename has the old names
       if (g === 0) return rhythmOf(q);
       if (g === 4) return termOf(q.term);
+      if (g === 5) return Number.isInteger(q.signature) && Math.abs(q.signature) <= 7 && (q.mode === 'major' || q.mode === 'minor') && q.clef in KEYPOS ? { sig: q.signature, mode: q.mode, clef: q.clef } : null;
       // the backend writes sharps as Fs4; flats already come as Bb4
       const n = parseNote(String(q.note).replace(/^([A-G])s(?=-?\d$)/, '$1#'));
       return g === 1 && !canFinger(n) ? null : n;
@@ -186,7 +188,7 @@ function createGame(E) {
   function fill(lists) {
     const used = GAMES.map(() => 0);
     for (let j = 0; j < NS; j++) {
-      const g = gameOf(j), r = lapOf(j); if (st.bq[g][r]) continue;
+      const g = gameOf(j), r = lapOf(j); if (!asks(g) || st.bq[g][r]) continue;
       const it = lists && lists[g] && lists[g][used[g]++]; if (!it) return false;
       if (g === 0) st.rhy[r] = it.v; else st.seqs[SEQ[g]][r] = it.v;
       st.bq[g][r] = it.q;
@@ -207,74 +209,80 @@ function createGame(E) {
   }
   // The game never makes up its own questions: every island plays one the backend sent. Until a full set is here (BK.qs)
   // the title has no Begin, and if none can come, window.HOLD says why on the title instead.
+  // An island that asks nothing needs no question: a Coming soon sign, or the Fingering Trainer with no chart (it is skipped).
+  const asks = (g) => !GAMES[g].soon && (g !== 1 || hasChart());
   const holdOn = (t1, t2 = '') => { window.HOLD = [t1, t2]; LINK.tell(`${t1} ${t2}`.trim(), true); };
   // the next climb's questions, as each game's playable ones in order; a short set is topped up (three asks at most)
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
-    const need = (g) => (posOf(g) >= 0 ? roundsOf(g) : 0), lists = GAMES.map(() => []);
+    if (STUCK) return;
+    window.HOLD = null;   // (what stopped the last instrument may not stop this one)
+    const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
     const instId = BK.noInst ? null : instIdOf(st.inst);
+    if (!BK.noInst && instId == null) { holdOn(`The backend's instrument list has no ${st.inst.name}.`, 'Choose another instrument.'); return; }
     for (let tries = 0; tries < 3; tries++) {
-      const counts = {}; KINDS.forEach((k, g) => { const n = need(g) - lists[g].length; if (n > 0 && BK.types.includes(k)) counts[k] = n; });
+      const counts = {}; KINDS.forEach((k, g) => { const n = need(g) - lists[g].length; if (n > 0 && BK.types.includes(k)) counts[k] = g === 1 ? 4 * n : n; });   // (spare fingerings: a few notes have no chart here)
       if (!Object.keys(counts).length) break;
       let qs;
       try { qs = await LINK.questions(counts, instId); }
       catch (err) { console.error('Backend questions:', err); if (my === BK.asks) holdOn(`The backend sent no questions (${err.message}).`, 'Reload the page to try again.'); return; }
       if (my !== BK.asks) return;
-      // the backend may answer for another instrument (its course default, if ours is not on the course): play that one
-      if (instId && qs.instrument != null && qs.instrument !== instId) {
-        const other = INST.find((i) => i.key === INST_ID[qs.instrument]);
-        if (!other) { holdOn(`The backend sent questions for another instrument (id ${qs.instrument}), which this game doesn't have.`, ''); return; }
-        st.inst = other; dispatchEvent(new CustomEvent('instrumentset', { detail: other.key })); if (G.mode === 'title') toTitle();
-        LINK.tell(`The backend's questions are for ${other.name}, so the climb uses ${other.name}.`); return fetchSet();
-      }
+      // never play another instrument's questions, and never change the instrument unasked
+      if (instId && qs.instrument != null && +qs.instrument !== instId) { holdOn(`The backend sent questions for ${LINK.instKey(qs.instrument) || 'instrument ' + qs.instrument}, not ${st.inst.name}.`, 'Choose another instrument, or reload the page.'); return; }
       KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); } }));
     }
     const short = PLAYED.filter((g) => lists[g].length < need(g));
     if (short.length) { holdOn(`The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
     BK.qs = lists;
-    LINK.tell(`All ${NS} islands have questions from the backend (level ${CH.n}${BK.noInst ? '' : ', ' + st.inst.name}).`);
+    const asked = STAGES.filter((_, j) => asks(gameOf(j))).length;
+    LINK.tell(!asked ? `Level ${CH.n}'s games are coming soon, so it has no questions yet.` : `All ${asked === NS ? NS : asked + ' playable'} islands have questions from the backend (level ${CH.n}${BK.noInst ? '' : ', ' + st.inst.name}).`);
   }
-  // the student's own instrument, by name
-  const instFor = (name, id) => INST.find((i) => i.key === INST_ID[id]) || INST.find((i) => flat(i.name) === flat(name) || flat(i.key) === flat(name)) || INST.find((i) => flat(i.name).includes(flat(name)));
+  // an instrument by its backend id, and back, through the backend's catalogue (LINK.instruments, loaded before the game is built)
+  const instFor = (id) => INST.find((i) => i.key === LINK.instKey(id)) || null, instIdOf = (inst) => LINK.instId(inst.key);
   // the course's default instrument (the backend's default_instrument_id), or null; notes whether the course needs one at all
-  const instIdOf = (inst) => +Object.keys(INST_ID).find((id) => INST_ID[id] === inst.key) || null;   // its backend id
   async function courseDefault() {
     const info = await LINK.courseInfo().catch(() => null);
     BK.noInst = !!info && !+info.requires_instrument;
-    return (info && INST.find((i) => i.key === INST_ID[info.default_instrument_id])) || null;
+    return (info && instFor(info.default_instrument_id)) || null;
   }
   // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
   async function anonLookup() {
     const inst = st.inst, a = await LINK.anonymous(BK.noInst ? null : instIdOf(inst));
     if (st.inst !== inst || G.mode !== 'title') return;
-    const rs = a && a.resume; BK.resume = null;
+    const rs = a && a.resume; BK.resume = null; startAt = first;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) {
       BK.resume = rs; startAt = Math.max(0, rs.results.findIndex((r) => r == null));
       LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
     }
   }
+  const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;
       // answers are not saved (there is no playthrough without a student)
       // (a test student whose playthrough could not be looked up plays this way too, on their own instrument)
       const types = await LINK.levelTypes().catch(() => null), want = window.BACKEND && window.BACKEND.student;
-      const own = want && instFor(want.instrument_name || '', want.instrument_id);
+      if (STUCK) return;
+      const own = want && (want.instrument_id != null ? instFor(want.instrument_id) : await courseDefault());
+      if (want && !own) { holdOn(...noInstFor(want)); return; }
       if (own) { st.inst = own; window.STUDENT_INST = own.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: own.key })); if (G.mode === 'title') toTitle(); }
       if (!Array.isArray(types)) { holdOn(`The backend did not say what level ${CH.n} plays.`, 'Reload the page to try again.'); return; }
-      // with no student: the course's default instrument (the menu can change it); none for a course that needs no instrument
+      // with no student: the instrument chosen in the menu (here or on the map), if the course has it; else the course's default
       if (!want) {
         const def = await courseDefault();
-        if (def && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
+        const chosen = INST.find((i) => i.key === saved.inst);
+        if (!def && !chosen) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
+        if (!chosen && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
       BK.on = true; BK.anon = true; BK.types = types; fetchSet();
       if (!want) anonLookup();
-      if (!want) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
+      if (!want && !PLAYED.every((g) => GAMES[g].soon)) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
       return;
     }
     // the student's instrument, or with none the course's default
-    const inst = s.student.instrument_id == null && !s.student.instrument_name ? await courseDefault() : instFor(s.student.instrument_name || '', s.student.instrument_id);
-    if (!inst) { holdOn(s.student.instrument_name ? `The game has no ${s.student.instrument_name}, ${s.student.name}'s instrument,` : `${s.student.name} has no instrument and the course names no default,`, 'so it has no questions to play.'); return; }
+    if (STUCK) return;
+    const inst = s.student.instrument_id == null ? await courseDefault() : instFor(s.student.instrument_id);
+    if (!inst) { holdOn(...noInstFor(s.student)); return; }
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
@@ -312,6 +320,7 @@ function createGame(E) {
   const playing = (j) => { window.STAGE = j == null ? null : STAGES[j]; tell('stagechange', window.STAGE); };
   let startAt = Math.max(0, STAGES.findIndex((x) => x.id === PLAN.start));
   if (PLAN.start && STAGES[startAt].id !== PLAN.start) console.warn(`No stage ${PLAN.start} in this climb; starting at the first.`);
+  const first = startAt;
   window.STAGE = null; tell('stages', STAGES);
   // one exercise per round for each game, made three at a time (two new, one review)
   const perRound = (make) => { let out = make(); while (out.length && out.length < ROUNDS) out = out.concat(make()); return out.slice(0, ROUNDS); };
@@ -355,7 +364,7 @@ function createGame(E) {
     G.mode = 'play'; G.island = j; G.tau = hold(j); st.stop = j; st.q = lapOf(j); st.captionAt = G.t; say('');
     st.reach = Math.max(st.reach, j); st.began.add(j); histAt(j); playing(j);
     wispTo(restOf(j), 0.6, 0.2); sig('onStop', j);
-    [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys][g]();
+    if (GAMES[g].soon) setupSoon(); else [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys][g]();
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
@@ -401,7 +410,7 @@ function createGame(E) {
   function finishStop() {
     const j = st.stop; if (st.sub && st.sub.kind === 'done') return;
     report(j);
-    G.doneAt[j] = G.t; snd.play('sparkle', { gain: 0.42 }); snd.play('bell', { gain: 0.24, f: ['Bb5', 'C6', 'D6', 'Eb6', 'F6', 'G6'][gameOf(j)] });
+    G.doneAt[j] = G.t; snd.play('sparkle', { gain: 0.42 }); snd.play('bell', { gain: 0.24, f: ['Bb5', 'C6', 'D6', 'Eb6', 'F6', 'G6'][gameOf(j)] || 'C6' });
     st.sub = { kind: 'done' };
     at(1.4, () => leaveStop(j));
   }
@@ -688,6 +697,7 @@ function createGame(E) {
   const spotName = ([s, off]) => `${off ? `finger ${spotsOf().find((x) => x[0] === off)[1]}` : 'open'} on the ${pretty(openOf()[s])} string`;
   const STRINGS = () => st.inst.family === 'strings';
   // can this instrument show a fingering for note n?
+  const hasChart = () => !!(STRINGS() ? st.inst.tuning : st.inst.family && LAYOUTS[st.inst.family]);   // oboe and bassoon have none in the course data
   function canFinger(n) { return STRINGS() ? spotsFor(n).length > 0 : !!(st.inst.family && LAYOUTS[st.inst.family] && st.inst.fing && st.inst.fing[n.midi] != null); }
   function buildKeys() {
     if (STRINGS()) return buildBoard();
@@ -733,7 +743,7 @@ function createGame(E) {
     }));
   }
   function setupFinger() {
-    if (!(STRINGS() ? st.inst.tuning : st.inst.family && LAYOUTS[st.inst.family])) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The course data has no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
+    if (!hasChart()) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The course data has no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
     buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
   }
@@ -1049,34 +1059,49 @@ function createGame(E) {
     at(ok ? 1.1 : 2.0, () => { if (st.stop === NS - 1) R5.hlMats = []; finishStop(); });
   }
 
-  // ---------------------------------------------------------------- 6. Key Signatures (Units 7-12): name the key the signature shows
-  const KEYSIGS = { C: [], G: [['F', 1]], D: [['F', 1], ['C', 1]], F: [['B', -1]] };
-  const KEYPOS = { treble: { F: 4, C: 2.5, B: 2 }, alto: { F: 3.5, C: 2, B: 1.5 }, bass: { F: 3, C: 1.5, B: 1 } };
-  const KEYWHY = { C: 'No sharps or flats is C major.', G: 'One sharp, F♯, is G major.', D: 'Two sharps, F♯ and C♯, is D major.', F: 'One flat, B♭, is F major.' };
-  const TONICW = { treble: { C: 'C5', G: 'G4', D: 'D5', F: 'F4' }, alto: { C: 'C4', G: 'G3', D: 'D4', F: 'F3' }, bass: { C: 'C3', G: 'G2', D: 'D3', F: 'F2' } };
-  // three keys, never the same one twice in a row
-  function keySeq() { if (!CH.keys) return []; const out = []; while (out.length < 3) { const c = CH.keys.filter((x) => x !== out[out.length - 1]); out.push(c[Math.floor(Math.random() * c.length)]); } return out; }
+  // ---------------------------------------------------------------- a game not built yet: only its Coming soon sign (realm-game.js)
+  function setupSoon() { st.sub = { kind: 'soon' }; say(`${GAMES[gameOf(st.stop)].name} is coming soon. Press Next island to climb on.`); }
+
+  // ---------------------------------------------------------------- 6. Key Signatures: name the key the signature shows
+  // A question is { sig, mode, clef } from the backend: sig counts sharps (positive) or flats (negative), and mode says which of
+  // the signature's two keys to name. Sharps join in the order F C G D A E B and flats in B E A D G C F.
+  const FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'], KEYPOS = { treble: 0, alto: -0.5, bass: -1 };   // how far a clef's signature moves from the treble's
+  const SHARP_AT = [4, 2.5, 4.5, 3, 1.5, 3.5, 2], FLAT_AT = [2, 3.5, 1.5, 3, 1, 2.5, 0.5];
+  const sigNotes = (n) => (n < 0 ? FIFTHS.slice().reverse() : FIFTHS).slice(0, Math.abs(n)).map((l) => l + (n < 0 ? '♭' : '♯'));
+  // the key's name: n fifths up from C major or A minor
+  const keyName = (n, mode) => { const i = n + (mode === 'minor' ? 4 : 1), o = Math.floor(i / 7); return FIFTHS[i - 7 * o] + (o < 0 ? '♭' : o > 0 ? '♯' : ''); };
+  const keyWhy = (n, mode) => {
+    const l = sigNotes(n), c = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][l.length], name = `${keyName(n, mode)} ${mode}`;
+    return l.length ? `${c} ${n < 0 ? 'flat' : 'sharp'}${l.length > 1 ? 's' : ''}, ${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]}, is ${name}.` : `No sharps or flats is ${name}.`;
+  };
   function setupKeys() { st.sub = { kind: 'keys', seq: st.seqs.keys }; newKey(); }
+  function drawKey({ sig, clef }) {
+    clear(R6.dyn); putClef(R6.sf, clef, R6.dyn);
+    const hl = inkLit(), n = Math.abs(sig), x = 5.4 + Math.max(2, n) * 1.1;
+    for (let i = 0; i < n; i++) R6.sf.put(sig < 0 ? 'flat' : 'sharp', 4.5 + i * 1.1, (sig < 0 ? FLAT_AT : SHARP_AT)[i] + KEYPOS[clef], hl, R6.dyn);
+    R6.sf.put('four', x, 2, M.ink, R6.dyn); R6.sf.put('four', x, 0, M.ink, R6.dyn); R6.sf.put('barline', 21.2, 0, M.ink, R6.dyn);
+  }
   function newKey() {
-    const s = st.sub, key = s.seq[st.q], clef = st.inst.clef; s.key = key; s.locked = false; s.opts = CH.keys.slice();
-    clear(R6.dyn); putClef(R6.sf, clef, R6.dyn); set(R6.panelM, 0);
-    const hl = inkLit(); KEYSIGS[key].forEach(([L, a], i) => R6.sf.put(a < 0 ? 'flat' : 'sharp', 4.5 + i * 1.1, KEYPOS[clef][L], hl, R6.dyn));
-    R6.sf.put('four', 7.6, 2, M.ink, R6.dyn); R6.sf.put('four', 7.6, 0, M.ink, R6.dyn); R6.sf.put('barline', 21.2, 0, M.ink, R6.dyn);
+    const s = st.sub, key = s.seq[st.q]; s.key = key; s.locked = false; drawKey(key); set(R6.panelM, 0);
+    // the other keys have nearby signatures, all in the question's mode
+    const near = []; for (let k = key.sig - 3; k <= key.sig + 3; k++) if (k !== key.sig && Math.abs(k) <= 7) near.push(k);
+    s.opts = shuffle([key.sig, ...shuffle(near).slice(0, R6.keys.length - 1)]);
     const n = s.opts.length;
-    R6.keys.forEach((kg, k) => { const u = kg.userData; kg.visible = k < n; kg.position.x = (k - (n - 1) / 2) * 1.18; clear(u.labelG); u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); if (k < n) text(u.labelG, `${s.opts[k]} major`, 0, 0, 0.0, { height: 0.15, face: CINZEL, maxW: 0.86 }); });
-    say(`Which key does this signature show? Click its key (or press 1 to ${n}).`);
+    R6.keys.forEach((kg, k) => { const u = kg.userData; kg.visible = k < n; kg.position.x = (k - (n - 1) / 2) * 1.18; clear(u.labelG); u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); if (k < n) text(u.labelG, `${keyName(s.opts[k], key.mode)} ${key.mode}`, 0, 0, 0.0, { height: 0.15, face: CINZEL, maxW: 0.86 }); });
+    say(`Which ${key.mode} key has this signature? Click its key (or press 1 to ${n}).`);
   }
   function pickKey(k) {
     const s = st.sub; if (!s || s.kind !== 'keys' || s.locked || k >= s.opts.length) return;
     s.locked = true; audio();
-    const ok = s.opts[k] === s.key, u = R6.keys[k].userData; u.hitAt = G.t; wispTo(world(R6.keys[k], 0, -0.7, 0.25), 0.25, 0.15);
+    const { sig, mode, clef } = s.key, ok = s.opts[k] === sig, u = R6.keys[k].userData; u.hitAt = G.t; wispTo(world(R6.keys[k], 0, -0.7, 0.25), 0.25, 0.15);
     snd.play('tock', { gain: 0.5, f: 520 }); tintTo(u.tagMat, ok ? C.good : C.bad); set(u.tagMat, 1);
     if (ok) {
       u.turnAt = G.t + 0.15; tintTo(R6.panelM, C.good); snd.play('click', { gain: 0.6 }, now() + 0.4);
-      at(0.6, () => { set(R6.panelM, 0.6); const t = parseNote(TONICW[st.inst.clef][s.key]); [0, 2, 4].forEach((d, i) => snd.chime(concert({ midi: t.midi + d }), 0.15, now() + i * 0.24)); });
-    } else { const cu = R6.keys[s.opts.indexOf(s.key)].userData; tintTo(cu.tagMat, C.good); set(cu.tagMat, 1); }
+      at(0.6, () => { set(R6.panelM, 0.6); const pc = (((sig * 7 + (mode === 'minor' ? 9 : 0)) % 12) + 12) % 12, t = { treble: 65, alto: 53, bass: 41 }[clef] + (pc + 7) % 12;   // the key's first three notes
+        [0, 2, mode === 'minor' ? 3 : 4].forEach((d, i) => snd.chime(concert({ midi: t + d }), 0.15, now() + i * 0.24)); });
+    } else { const cu = R6.keys[s.opts.indexOf(sig)].userData; tintTo(cu.tagMat, C.good); set(cu.tagMat, 1); }
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0); ok ? snd.right() : snd.wrong();
-    say(ok ? `Yes! ${KEYWHY[s.key]}` : `That signature is ${s.key} major. ${KEYWHY[s.key]}`, ok ? 'good' : 'bad');
+    say(ok ? `Yes! ${keyWhy(sig, mode)}` : `Not quite. ${keyWhy(sig, mode)}`, ok ? 'good' : 'bad');
     at(ok ? 1.8 : 2.6, () => finishStop());
   }
 
@@ -1160,6 +1185,7 @@ function createGame(E) {
     else if (s.kind === 'read' && /^[1-3]$/.test(k)) strike(+k - 1);
     else if (s.kind === 'terms' && /^[1-8]$/.test(k)) pickCard(+k - 1);
     else if (s.kind === 'keys' && /^[1-4]$/.test(k)) pickKey(+k - 1);
+    else if (s.kind === 'soon' && k === 'Enter') { e.preventDefault(); finishStop(); }
   }
 
   // ---------------------------------------------------------------- the painted HUD (on the stage's overlay layer)
@@ -1241,7 +1267,7 @@ function createGame(E) {
         scroll(W / 2 - w / 2, H * 0.5, w, px * 3.4, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(t1, W / 2, H * 0.5 + px * 1.1); ctx.fillText(t2, W / 2, H * 0.5 + px * 2.35);
       } else {
         ctx.font = `700 ${H * 0.026}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9bc';
-        const sub = `${who}Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`;
+        const sub = PLAYED.every((g) => GAMES[g].soon) ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name).join(', ')} · coming soon` : `${who}Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`;
         // (on the clay skies of pale card: navy letters edged in cream)
         if (CLAYED) { ctx.fillStyle = HUD.btn; ctx.strokeStyle = 'rgba(255,248,236,0.85)'; ctx.lineWidth = H * 0.008; ctx.lineJoin = 'round'; ctx.strokeText(sub, W / 2, H * 0.62); }
         ctx.fillText(sub, W / 2, H * 0.62);
@@ -1287,6 +1313,8 @@ function createGame(E) {
           col(s.waitNext ? [{ label: 'Next', fn: nextFinger }, { label: 'Hear it', fn: () => snd.horn(concert(s.n)) }] : [{ label: 'Check', fn: checkFinger }, { label: 'Hear it', fn: () => { audio(); snd.horn(concert(s.n)); } }]);
         } else if (s && s.kind === 'write') {
           col([{ label: 'Check', fn: checkWrite, off: s.locked }]);
+        } else if (s && s.kind === 'soon') {
+          col([{ label: st.stop < NS - 1 ? 'Next island' : 'Finish', fn: finishStop }]);
         }
       }
       return;
@@ -1295,9 +1323,9 @@ function createGame(E) {
       // under the finish's lettering: the score counts up, then each game's share, then the way back to the foot of the climb
       const a = G.summaryFade, y0 = H * 0.765, up = K.seg(t, st.sumAt + 0.3, st.sumAt + 1.3, K.ease.out); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = H * 0.01;
-      ctx.font = `700 ${H * 0.046}px ${FONT_TITLE}`; ctx.fillStyle = '#ffe2a0'; ctx.fillText(`${Math.round(finalPct() * up)}% correct`, W / 2, y0);
+      ctx.font = `700 ${H * 0.046}px ${FONT_TITLE}`; ctx.fillStyle = '#ffe2a0'; ctx.fillText(st.tallies.some((t) => t.n) ? `${Math.round(finalPct() * up)}% correct` : 'You reached the top', W / 2, y0);
       ctx.font = `700 ${H * 0.024}px ${FONT_TEXT}`;
-      PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
+      PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : g.soon ? 'coming soon' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       if (a > 0.9) {
         row([{ label: 'Climb again', fn: begin }], H * 0.932);
@@ -1332,7 +1360,7 @@ function createGame(E) {
     if (G.mode !== 'play') return 'Start an island first.';
     // another instrument: set this island up again for it, in place
     if (inst) { st.inst = INST.find((i) => i.key === inst) || st.inst; ['finger', 'write', 'read'].forEach((k) => { st.seqs[k] = perRound(() => noteSeq(3)); }); [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys][gameOf(st.stop)](); }
-    const s = st.sub; if (!s || !['rhythm', 'finger', 'write', 'read', 'terms', 'keys'].includes(s.kind)) return 'This island was skipped.';
+    const s = st.sub; if (!s || !['rhythm', 'finger', 'write', 'read', 'terms', 'keys'].includes(s.kind)) return 'Nothing to check on this island.';
     const u = UNITS.find((x) => x.key === st.inst.key), all = [...new Set([].concat(...u.units))].map(parseNote).sort((a, b) => a.midi - b.midi), res = [];
     const each = (list, draw, root) => list.filter((n) => !only || (n.name || n) === only).forEach((n) => { draw(n); const h = hiddenParts(root()); if (h.length) res.push({ note: typeof n === 'string' ? n : n.name, hidden: [...new Set(h)] }); });
     if (s.kind === 'finger') each(all, (n) => { clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, 8.2, 'w'); }, () => R2.noteG);
@@ -1353,7 +1381,7 @@ function createGame(E) {
       given.forEach((q, i) => { const g = rhythmOf(q); if (!g) { res.push({ note: 'backend ' + (i + 1), hidden: ['could not be read'] }); return; }
         each(['backend ' + (i + 1) + ': ' + q.measures.map((m) => m.sequence).join(' | ')], () => draw(g), () => (R1.face.visible ? R1.face : R1.dynRoot)); });
     }
-    else each(['(as drawn)'], () => {}, () => R6.dyn);
+    else each(Array.from({ length: 15 }, (_, i) => 'signature ' + (i - 7)), (n) => drawKey({ sig: +n.slice(10), clef: st.inst.clef }), () => R6.dyn);
     return { game: s.kind, inst: st.inst.key, notes: all.length, hidden: res };
   }
 

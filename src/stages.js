@@ -12,19 +12,22 @@ const STAGES_MAX = 24;
 // truth: the chapter's level lists its question types, and the climb plays only the games for those; types the game has no
 // game for are left out. The level is the test student's course's, or on a page without one this game's own course's. If
 // the backend fails or takes over 10 seconds, or the level offers no type the game can play, window.HOLD says why on the title
-// screen and the climb does not start: the game never makes up its own questions. (Key Signatures waits for backend questions.)
-const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols' };
+// screen and the climb does not start: the game never makes up its own questions. A type whose game isn't built yet (soon: true
+// in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there.
+const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols',
+  'key-signatures': 'read_keysigs', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees' };
 async function playedGames(games) {
-  const all = games.map((_, i) => i);
-  if (!params.has('ch')) return all;
+  const all = games.map((_, i) => i), built = all.filter((i) => !games[i].soon);
+  if (!params.has('ch')) return built;
   let types = null;
   try { types = await Promise.race([LINK.levelTypes(), new Promise((r) => setTimeout(r, 10000))]); } catch (err) { console.error('Played games:', err); }
-  if (!Array.isArray(types)) { window.HOLD = ['The backend did not answer, so there are no questions to play.', 'Reload the page to try again.']; return all; }
+  if (!Array.isArray(types)) { window.HOLD = ['The backend did not answer, so there are no questions to play.', 'Reload the page to try again.']; return built; }
   const on = all.filter((i) => types.includes(KIND_OF[games[i].key]));
   if (!on.length) window.HOLD = [`Level ${CH.n} has no questions this game can play yet.`, `It offers: ${types.join(', ') || 'nothing'}`];
-  return on.length ? on : all;
+  return on.length ? on : built;
 }
-async function stagePlan(games) {
+// least: the fewest islands a climb has when nothing else decides (a climb of Coming soon signs alone is short)
+async function stagePlan(games, least = Math.max(8, 3 * games)) {
   let plan = null; const B = window.BACKEND;
   // a climb saved on the backend (src/backend.js) part-way through comes back with its own length, at its first unanswered stage
   const ask = async () => {
@@ -35,5 +38,5 @@ async function stagePlan(games) {
   if (params.has('ch')) try { plan = await Promise.race([ask(), new Promise((r) => setTimeout(r, 4000))]); } catch (err) { console.error('Stage plan:', err); }
   // every game appears at least once, so a climb has at least as many stages as there are games
   const count = (v) => (v != null && v !== '' && Number.isInteger(+v) ? Math.min(STAGES_MAX, Math.max(games, +v)) : null);
-  return { count: count(params.get('stages')) ?? count(plan && plan.stages) ?? Math.max(8, 3 * games), start: params.get('stage') || (plan && plan.start) || null };
+  return { count: count(params.get('stages')) ?? count(plan && plan.stages) ?? least, start: params.get('stage') || (plan && plan.start) || null };
 }
