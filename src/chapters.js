@@ -6,7 +6,6 @@
 // and its course list which instruments it offers. Every course climbs the same twelve landmarks, in order.
 // With no student, a page plays ?courseid=, else DEFAULT_COURSE_ID, on that course's default instrument (the backend's
 // default_instrument_id for it, src/realm-play.js); the instrument menu can change it.
-const DEFAULT_COURSE_ID = 1;   // Band 1
 const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)

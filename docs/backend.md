@@ -10,7 +10,7 @@ The sandbox itself, with its test students, is at https://trainer-test.thetamusi
 
 ## Switching backends
 
-Set `BACKEND_URL` near the top of `src/backend.js` to the full API URL, including the trailing `/api/`. Use the address from the guide for the sandbox or supply your own local or live address. The game calls the API directly and never downloads the guide.
+Set `BACKEND` in `src/config.js` to the full API URL, including the trailing `/api/`. Use the address from the guide for the sandbox or supply your own local or live address. The game calls the API directly and never downloads the guide.
 
 Run `python3 build.py` to rebuild `index.html` or `python3 build.py test` to rebuild the test page.
 
