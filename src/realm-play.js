@@ -263,6 +263,20 @@ function createGame(E) {
       BK.resume = rs; startAt = Math.max(0, rs.results.findIndex((r) => r == null));
       LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
     }
+    if (!BK.resume) restoreLevelSummary(a);
+  }
+  // Older playthroughs kept only the latest level's questions, but retained each level's outcomes in the summary.
+  // Recover those outcomes with a fresh question set when the summary still matches this climb's playable islands.
+  function restoreLevelSummary(session) {
+    const summaries = session && session.playthrough && session.playthrough.summary && session.playthrough.summary.levels;
+    const level = Array.isArray(summaries) && summaries.find((x) => x.level === CH.n);
+    const indices = STAGES.map((_, j) => j).filter((j) => asks(gameOf(j)));
+    if (!level || !Array.isArray(level.questions) || level.questions.length !== indices.length || !level.questions.some((r) => r === true || r === false) || !level.questions.some((r) => r == null) || !level.questions.every((r) => r == null || typeof r === 'boolean')) return;
+    const results = new Array(NS).fill(null);
+    indices.forEach((j, i) => { results[j] = level.questions[i]; });
+    BK.resume = { questions: GAMES.map(() => []), results };
+    if (!params.has('stage')) startAt = indices.find((j) => results[j] == null);
+    LINK.tell(`Restored level ${CH.n}'s saved answers with a fresh set of questions.`);
   }
   const resumeComplete = (rs) => rs && STAGES.every((_, j) => {
     const g = gameOf(j), r = lapOf(j);
@@ -305,6 +319,7 @@ function createGame(E) {
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
+    if (!BK.resume) restoreLevelSummary(s);
     prepareQuestions();   // a complete saved set needs no new questions
     LINK.tell(`${s.student.name}: ${s.course.course_name}, ${inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
   });
@@ -1364,10 +1379,11 @@ function createGame(E) {
         const w = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + px * 2;
         scroll(W / 2 - w / 2, H * 0.5, w, px * 3.4, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(t1, W / 2, H * 0.5 + px * 1.1); ctx.fillText(t2, W / 2, H * 0.5 + px * 2.35);
       } else {
-        ctx.font = `700 ${H * 0.026}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffe9bc';
+        const px = H * 0.026; ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const sub = PLAYED.every((g) => GAMES[g].soon) ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name).join(', ')} · coming soon` : `${who}Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`;
-        // (on the clay skies of pale card: navy letters edged in cream)
-        if (CLAYED) { ctx.fillStyle = HUD.btn; ctx.strokeStyle = 'rgba(255,248,236,0.85)'; ctx.lineWidth = H * 0.008; ctx.lineJoin = 'round'; ctx.strokeText(sub, W / 2, H * 0.62); }
+        const w = ctx.measureText(sub).width + px * 1.4, h = px * 1.6, x = (W - w) / 2, y = H * 0.62 - h / 2, r = h / 2;
+        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); ctx.fillStyle = '#ffe9bc';
         ctx.fillText(sub, W / 2, H * 0.62);
         if (BK.qs) row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
         else { ctx.font = `700 ${H * 0.03}px ${FONT_TEXT}`; ctx.fillText('Getting questions from the backend…', W / 2, H * 0.53); }

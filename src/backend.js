@@ -37,7 +37,7 @@ const LINK = (() => {
     if (!r.ok || !data || typeof data !== 'object') { const err = new Error((data && data.error) || `HTTP ${r.status}`); err.status = r.status; throw err; }
     return data;
   }
-  let who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
+  let who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, climbs = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
 
   function session() {
     return sess || (sess = (async () => {
@@ -69,7 +69,7 @@ const LINK = (() => {
   // a lookup's answer: the course structure, this chapter's level, and the saved climb to pick up, if any; null if the course
   // has no such level (and then nothing is saved)
   function adopt(data, name) {
-    pt = { id: null, revision: null }; levels = {}; saves = 0;
+    pt = { id: null, revision: null }; levels = {}; climbs = {}; saves = 0;
     const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
     numLevels = lv.length;
     const level = lv.find((l) => l && l.level === CH.n);
@@ -82,7 +82,10 @@ const LINK = (() => {
     // a saved climb this game can pick up: the same format, this chapter, unfinished
     const st = p && p.state_version === STATE_VERSION && p.state && p.state.format === FORMAT ? p.state : null;
     if (st && Number.isSafeInteger(st.saves)) saves = st.saves;
-    const resume = st && st.chapter === CH.n && Array.isArray(st.results) && st.results.some((r) => r == null) && st.results.some((r) => r != null) ? st : null;
+    if (st && st.climbs && typeof st.climbs === 'object' && !Array.isArray(st.climbs)) climbs = { ...st.climbs };
+    if (st && Number.isSafeInteger(st.chapter) && !climbs[st.chapter]) { const { format, saves: savedCount, climbs: savedClimbs, ...oldClimb } = st; climbs[st.chapter] = oldClimb; }
+    const saved = climbs[CH.n];
+    const resume = saved && saved.chapter === CH.n && Array.isArray(saved.results) && saved.results.some((r) => r == null) && saved.results.some((r) => r != null) ? saved : null;
     if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
     return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
   }
@@ -164,10 +167,12 @@ const LINK = (() => {
   function save(state, progress, answer) {
     if (!ctx) return Promise.resolve(false);
     const n = ++saves;
+    climbs[state.chapter] = JSON.parse(JSON.stringify(state));
+    const checkpoint = JSON.parse(JSON.stringify(climbs));
     levels[progress.level] = progress.complete;
     const done = numLevels > 0 && Array.from({ length: numLevels }, (_, i) => levels[i + 1]).every(Boolean);
     const body = () => ({ action: 'save', ...ctx, playthrough_id: pt.id, revision: pt.revision, status: done ? 'completed' : 'in_progress',
-      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...state }, level_progress: progress, ...(anon ? {} : { answer }) });   // (an anonymous save keeps no learning history)
+      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...checkpoint[state.chapter], climbs: checkpoint }, level_progress: progress, ...(anon ? {} : { answer }) });   // (an anonymous save keeps no learning history)
     const once = async () => { const r = await call('playthrough.php', body(), anon); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
     const reconcile = async () => {
       const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, anon), p = data.playthrough;
@@ -193,7 +198,7 @@ const LINK = (() => {
     const data = await call('playthrough.php?' + new URLSearchParams(ctx)), p = data.playthrough;
     if (!p) return true;
     await call('playthrough.php', { action: 'delete', student_id: ctx.student_id, playthrough_id: p.id, revision: p.revision });
-    pt = { id: null, revision: null }; levels = {}; saves = 0;
+    pt = { id: null, revision: null }; levels = {}; climbs = {}; saves = 0;
     return true;
   }
 
