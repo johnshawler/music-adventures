@@ -12,7 +12,7 @@ The sandbox itself, with its test students, is at https://trainer-test.thetamusi
 
 Set `BACKEND` in `src/config.js` to the full API URL, including the trailing `/api/`. Use the address from the guide for the sandbox or supply your own local or live address. The game calls the API directly and never downloads the guide.
 
-Run `python3 build.py` to rebuild `index.html` or `python3 build.py test` to rebuild the test page.
+Run `python3 build.py` to rebuild `index.html` or `python3 build.py test` to write `local-test.html`, a local copy with the development controls.
 
 ## Instruments
 
@@ -20,4 +20,4 @@ Instrument ids differ between backends, so the game has none written in. It load
 
 ## Test students
 
-The test page's students are the backend's dummy accounts. With one chosen, every request includes `sandbox`, as the guide asks. With none, requests are anonymous and the climb is saved in the backend's session for that browser.
+Test students (`?sandbox&studentid=<id>`, or the menu in the local test build) are the backend's dummy accounts. With one chosen, every request includes `sandbox`, as the guide asks. With none, requests are anonymous and the climb is saved in the backend's session for that browser.

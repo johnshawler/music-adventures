@@ -8,7 +8,7 @@
 // default_instrument_id for it, src/realm-play.js); the instrument menu can change it.
 const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
-window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)
+window.COURSE_ID = COURSE_ID;   // the local test build's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
 const UNITS = /*UNITS_DATA*/[];
 const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
@@ -166,7 +166,7 @@ CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
 const QTYPE = { read: 'read_notes', write: 'write_notes', play: 'play_notes', rhythm: 'read_rhythms', terms: 'terms_and_symbols' };
 const qtype = (t) => QTYPE[t] || t;
 const shownChapters = (levels) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || CHAPTERS.length)));
-// The theme (?theme=, the test page's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
+// The theme (?theme=, the local test build's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
 // (clay.js, clay-cast.js, clay-worlds.js, scene-clay.js). Dragon has five clay worlds; level n climbs world (n - 1) % 5 under
 // that world's name, and its finish keeps the light show of the Pixie chapter it stands in for (finale.js). Only the look
 // changes: the games, questions, scores and saved progress are the same in both.

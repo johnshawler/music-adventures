@@ -1,6 +1,6 @@
 {
   // The "music-adventures" Worker serves Music Adventures at johnshawler.com/adventures/ (?courseid= picks the course).
-  // Its routes only cover /band and /band/*, so the home page and the other games are not touched. Deploy: npx wrangler deploy
+  // Its routes only cover /adventures and /adventures/*, so the home page and the other games are not touched. Deploy: npx wrangler deploy
   "name": "music-adventures",
   "main": "src/index.js",
   "account_id": "2d73d5268dae20c95060c5c73f540af4",

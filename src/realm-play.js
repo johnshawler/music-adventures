@@ -115,7 +115,7 @@ function createGame(E) {
   function setSound(on) { soundOn = on; saved.sound = on; persist(); if (outGain) outGain.gain.value = on ? 1 : 0; }
 
   // ---------------------------------------------------------------- questions from the course backend (src/backend.js; the backend's guide is linked from docs/backend.md)
-  // With a student chosen on the test page, each climb asks the backend for its questions: for every game the course has at this
+  // With a student chosen in the local test build, each climb asks the backend for its questions: for every game the course has at this
   // level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.

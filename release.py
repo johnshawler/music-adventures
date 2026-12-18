@@ -52,7 +52,7 @@ def main():
     if int(git('rev-list', '--count', 'HEAD..origin/main')):
         sys.exit('GitHub has newer work than this folder. Run "git pull" first, then release again.')
     build()                                                    # a broken script stops here, before anything is numbered
-    if not git('status', '--porcelain'):                       # (publish-test.py has already pushed the source, so the built page decides)
+    if not git('status', '--porcelain'):                       # (source may be pushed before a release, so the built page decides)
         sys.exit('Nothing has changed since the last release.')
     source = read(GAME); ver = int(VERSION.search(source).group(1)) + 1
     with open(GAME, 'w', encoding='utf-8') as f:
@@ -72,7 +72,6 @@ def main():
     if waiting:
         sys.exit(f'Pushed, but still on the old version after 10 minutes: {", ".join(waiting)}')
     board.add(sys.argv[1].strip(), git('rev-parse', 'HEAD'), 'Done', f'Live in v{ver}')
-    board.released(lambda sha: subprocess.run(['git', '-C', HERE, 'merge-base', '--is-ancestor', sha, 'HEAD'], capture_output=True).returncode == 0, f'Live in v{ver}')
 
 
 if __name__ == '__main__':

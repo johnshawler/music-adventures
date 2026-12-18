@@ -2,7 +2,7 @@
 // up at both addresses together, with no redeploy. Nothing is cached here: browsers ask each time, and get a short
 // "not modified" answer when they already have the current release. The game is one self-contained page; ?ch=<n> and
 // the other options are read by the page itself. /adventures redirects to /adventures/.
-// /adventures/test/ is a separate Worker (deploy/test-page).
+// The test page that used to be at /adventures/test/ is gone; its links open the game.
 const UPSTREAM = 'https://johnshawler.github.io/music-adventures/';
 const plain = (status, text, more = {}) => new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...more } });
 
@@ -10,6 +10,7 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/adventures') return Response.redirect(url.origin + '/adventures/' + url.search, 301);
+    if (url.pathname === '/adventures/test' || url.pathname === '/adventures/test/') return Response.redirect(url.origin + '/adventures/' + url.search, 302);
     if (request.method !== 'GET' && request.method !== 'HEAD') return plain(405, 'Method not allowed', { allow: 'GET, HEAD' });
     if (url.pathname !== '/adventures/' && url.pathname !== '/adventures/index.html') return plain(404, 'Not found');
     const ask = new Headers(), since = request.headers.get('if-modified-since');

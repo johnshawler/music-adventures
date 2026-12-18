@@ -1,13 +1,11 @@
 """Keeps the project board (github.com/users/johnshawler/projects/1) up to date with what has been published.
 
-release.py and publish-test.py call this. Each published change becomes a card: In Progress while it is only on the test
-page, Done once it is in the real game. The board's own issues are never touched. Needs the GitHub CLI signed in with
-project access: gh auth refresh -s project
+release.py calls this. Each released change becomes a card in Done. The board's own issues are never touched. Needs the
+GitHub CLI signed in with project access: gh auth refresh -s project
 """
-import json, re, subprocess, sys
+import json, subprocess, sys
 
 BOARD, OWNER, REPO = '1', 'johnshawler', 'https://github.com/johnshawler/music-adventures'
-ON_TEST = 'On the test page'
 
 
 def gh(*args):
@@ -40,13 +38,3 @@ def add(title, commit, status, note):
     item = gh('item-create', BOARD, '--owner', OWNER, '--title', title, '--body', f'{REPO}/commit/{commit}')
     mark(item['id'], status, note)
     print(f'Added to the project board: {title}')
-
-
-@safely
-def released(is_in_release, note):
-    """Move the test page's cards whose commits are now in the real game to Done."""
-    for item in gh('item-list', BOARD, '--owner', OWNER, '-L', '1000')['items']:
-        sha = re.search(r'/commit/([0-9a-f]{40})', item['content'].get('body') or '')
-        if item['content']['type'] == 'DraftIssue' and item.get('planning note') == ON_TEST and sha and is_in_release(sha.group(1)):
-            mark(item['id'], 'Done', note)
-            print(f'Moved to Done on the project board: {item["title"]}')

@@ -1,9 +1,9 @@
 // ================================================================ the course backend: questions in, answers and progress out
 // Set BACKEND in src/config.js to the API address in the backend guide (docs/backend.md), or to a local API for development.
 // Each chapter follows a level in the backend's course structure and plays the games for that level's question types
-// (stages.js). Questions always come from the backend. With a student (the test page sets window.BACKEND with the chosen test
+// (stages.js). Questions always come from the backend. With a student (the local test build sets window.BACKEND with the chosen test
 // student, src/dev-students.html) they are the student's, and every answer is saved. With none (the released game, or the
-// test page with no student chosen) they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
+// local test build with no student chosen) they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
 // backend's session for this browser (anonymous, below). If the
 // backend can't be reached, the title says so and there is no climb: the game never makes up its own questions. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
 //   LINK.api()            the backend's API address (BACKEND), as a promise
@@ -208,4 +208,4 @@ const LINK = (() => {
   return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
-dispatchEvent(new Event('linkready'));   // the test page's student list waits for it (src/dev-students.html)
+dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)
