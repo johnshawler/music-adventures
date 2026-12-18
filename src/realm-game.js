@@ -3,7 +3,7 @@
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 43; // shown top left; add one for every release to the public site
+  const VERSION = 44; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
@@ -24,9 +24,9 @@
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
     { key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 },
-    // the Theory courses' games, not built yet: their islands have only a Coming soon sign (append new games; never reorder)
-    { key: 'read-solfege', name: 'Read Solfege', line: 'Coming soon', rounds: 3, soon: true },
-    { key: 'read-intervals', name: 'Read Intervals', line: 'Coming soon', rounds: 3, soon: true },
+    { key: 'read-solfege', name: 'Read Solfege', line: 'Name the syllable of the note on the staff', rounds: 3 },
+    { key: 'read-intervals', name: 'Read Intervals', line: 'Name the distance between two notes', rounds: 3 },
+    // not built yet: its islands have only a Coming soon sign (append new games; never reorder)
     { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
@@ -718,6 +718,26 @@
         restLocal[5] = [2.9, PY + 1.5, 1.1];
       }
 
+      // ---- 7 and 8. Read Solfege and Read Intervals: a staff on a wooden board, and a row of answer cards below it (each built only when played)
+      const QUIZ = {};
+      for (const i of [6, 7]) {
+        if (!PLAYED.includes(i)) continue;
+        const g = props[i];
+        for (const sx of [-1, 1]) { add(g, box(0.24, PY + PH / 2 + 0.1, 0.24), M.woodDark, sx * (PW / 2 + 0.16), (PY + PH / 2 + 0.1) / 2, -0.12); add(g, OCTA, i === 6 ? M_CYAN : M_VIOLET, sx * (PW / 2 + 0.16), PY + PH / 2 + 0.28, -0.12, { cast: false }).scale.set(0.1, 0.16, 0.1); }
+        add(g, K.roundedBox(PW + 0.2, PH + 0.2, 0.14, 0.05, 2), M.wood, 0, PY, -0.08); add(g, K.roundedBox(PW, PH, 0.05, 0.04, 2), M.parch, 0, PY, 0);
+        const face = group(g, 0, PY, 0.028), sf = staff(face, -2.15, 4.3, -0.42);
+        text(face, i === 6 ? 'Which solfege syllable is shown?' : 'Which interval is shown?', 0, 0.72, 0.004, { height: 0.185 });
+        const deck = group(g, 0, 1.02, 0.55); deck.rotation.x = -0.5;
+        add(g, box(4.6, 0.8, 0.5), M.woodDark, 0, 0.4, 0.3); add(deck, K.roundedBox(5.2, 0.86, 0.14, 0.04, 2), M.woodDark, 0, 0, -0.04);
+        const cards = [0, 1, 2, 3, 4].map((k) => {
+          const q = group(deck, (k - 2) * 1.02, 0, 0.075), mat = glowing(C.parch, 0.22, { rough: 0.7, tint: 0.92 });
+          add(q, K.roundedBox(1.0, 0.62, 0.03, 0.02, 2), M.goldSmooth, 0, 0, -0.012); pickable(add(q, K.roundedBox(0.94, 0.56, 0.045, 0.02, 2), mat), { kind: 'quiz', k });
+          q.userData = { mat, labelG: group(q, 0, 0, 0.026) }; return q;
+        });
+        QUIZ[i] = { face, sf, dyn: group(face), cards };
+        restLocal[i] = [2.9, PY + 1.35, 1.1];
+      }
+
       // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
       GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
       isl.forEach((b) => {
@@ -805,7 +825,7 @@
           m.flatShading = false; m.metalness = 0; m.roughness = Math.max(m.roughness, 0.5);
           CLAY.patch(m, { lite: true, tile: 1.2, bump: 0.005, lump: 0, marbleAmount: l < 0.02 ? 0 : 0.3 });
         });
-        for (let k = 0; k < 6; k++) restLocal[k] = [PERCH[0], PERCH_H, PERCH[2]];
+        for (let k = 0; k < 8; k++) restLocal[k] = [PERCH[0], PERCH_H, PERCH[2]];
       }
 
       // ------------------------------------------------------------ the guide. The wisp: on the flights it keeps the movie's path; on an island it goes where the
@@ -994,7 +1014,7 @@
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {

@@ -51,9 +51,9 @@ def main():
     git('fetch', '-q', 'origin', 'main')
     if int(git('rev-list', '--count', 'HEAD..origin/main')):
         sys.exit('GitHub has newer work than this folder. Run "git pull" first, then release again.')
-    if not git('status', '--porcelain') and not int(git('rev-list', '--count', 'origin/main..HEAD')):      # a merge of test counts
-        sys.exit('Nothing has changed since the last release.')
     build()                                                    # a broken script stops here, before anything is numbered
+    if not git('status', '--porcelain'):                       # (publish-test.py has already pushed the source, so the built page decides)
+        sys.exit('Nothing has changed since the last release.')
     source = read(GAME); ver = int(VERSION.search(source).group(1)) + 1
     with open(GAME, 'w', encoding='utf-8') as f:
         f.write(VERSION.sub(f'const VERSION = {ver};', source, count=1))
