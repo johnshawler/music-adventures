@@ -5283,7 +5283,7 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 44; // shown top left; add one for every release to the public site
+  const VERSION = 45; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
@@ -7310,7 +7310,8 @@ function createGame(E) {
   }
   function newWrite() {
     const s = st.sub, n = s.seq[st.q]; s.n = n; s.p = null; s.acc = 0; s.tries = 0; s.locked = false; s.drag = null;
-    const w = which(n); clear(R3.askG); text(R3.askG, w + pretty(n), -1.245, 0.18, 0.004, { height: w ? 0.4 : 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
+    // the note asked for, with its octave, stays on the book's left page until the island is done (the words below come and go)
+    const w = which(n); clear(R3.askG); text(R3.askG, w + sci(n), -1.245, 0.18, 0.004, { height: w ? 0.4 : 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
     R3.seals.forEach((sg) => { tintTo(sg.userData.mat, '#ffd27a'); set(sg.userData.mat, 0); }); R3.qPath = null; R3.ring = null; R3.inkAt = -1; R3.stampAt = -1;
     drawWritten(); say(`Write ${sci(n)}: drag the whole note from its tray onto the staff, and the quill writes it. The gold arrows below the book move it one line or space. Use a signet ring to stamp a flat or sharp.`);
   }
@@ -7400,7 +7401,7 @@ function createGame(E) {
     const here = fromStep(Math.round(s.p * 2) + BOTTOM[st.inst.clef]);
     if (!ok && s.p !== goal && here.letter === n.letter && s.acc === n.acc) {
       snd.play('paper', { gain: 0.5, dur: 0.2 });
-      say(`Right note, wrong octave: write the ${which(n)}${pretty(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
+      say(`Right note, wrong octave: write the ${which(n)}${sci(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
       return;
     }
     if (ok) {
@@ -7409,7 +7410,7 @@ function createGame(E) {
     } else if (!s.tries) {
       s.tries = 1; snd.wrong();
       const wrongSpot = s.p !== goal;
-      say(wrongSpot ? (here.letter === n.letter ? `That ${n.letter} is in the wrong octave, and ${pretty(n)} needs ${n.acc ? (n.acc < 0 ? 'a flat' : 'a sharp') : 'no flat or sharp'}. Try once more.` : `Not quite: that spot is ${here.letter}. Try once more.`) : `Right spot. ${pretty(n)} needs ${n.acc ? (n.acc < 0 ? 'a flat' : 'a sharp') : 'no flat or sharp'}.`, 'bad');
+      say(wrongSpot ? (here.letter === n.letter ? `That ${n.letter} is in the wrong octave, and ${sci(n)} needs ${n.acc ? (n.acc < 0 ? 'a flat' : 'a sharp') : 'no flat or sharp'}. Try once more.` : `Not quite: that spot is ${here.letter}. Try once more.`) : `Right spot. ${sci(n)} needs ${n.acc ? (n.acc < 0 ? 'a flat' : 'a sharp') : 'no flat or sharp'}.`, 'bad');
     } else {
       s.locked = true; st.stopRes[st.stop] = false; mark(0); snd.wrong(); snd.pluck(concert(n), 0.6, 0.16, now() + 0.45); s.p = pOf(n, st.inst.clef); s.acc = n.acc; quillWrite(); drawWritten(C.good);
       R3.seals.forEach((sg) => set(sg.userData.mat, sg.userData.acc === s.acc ? 1 : 0));
