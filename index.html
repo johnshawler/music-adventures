@@ -5283,7 +5283,7 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 45; // shown top left; add one for every release to the public site
+  const VERSION = 46; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
@@ -7159,7 +7159,7 @@ function createGame(E) {
       const ms = pool().map((n) => n.midi), lo = Math.min(...ms) - 2, hi = Math.max(...ms) + 3, names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'], gems = []; let x = 0;
       for (let m = lo; m <= hi; m++) { const sharp = [1, 3, 6, 8, 10].includes(m % 12); if (!sharp) x++; gems.push({ val: m, x: sharp ? x + 0.5 : x, y: sharp ? 0.3 : -0.25, small: true, label: sharp ? '' : names[m % 12], lx: null, ly: -0.52 }); }
       const w = x + 1; gems.forEach((g) => { g.x = (g.x - w / 2) * 0.27; if (g.label) g.lx = g.x; });
-      return { multi: false, plate: [w * 0.27 + 0.2, 1.4], gems };
+      return { multi: false, wide: true, plate: [w * 0.27 + 0.2, 1.4], gems };
     },
   };
   // String instruments have a fingerboard instead (from Orchestra Adventures): a column of gems for each open string and one
@@ -7180,12 +7180,16 @@ function createGame(E) {
   // can this instrument show a fingering for note n?
   const hasChart = () => !!(STRINGS() ? st.inst.tuning : st.inst.family && LAYOUTS[st.inst.family]);   // oboe and bassoon have none in the course data
   function canFinger(n) { return STRINGS() ? spotsFor(n).length > 0 : !!(st.inst.family && LAYOUTS[st.inst.family] && st.inst.fing && st.inst.fing[n.midi] != null); }
+  // where the note stands on the staff, in spaces from its left end: nearer the clef for the bells, whose keys need the room
+  const noteSU = () => (R2.layout && R2.layout.wide ? 5.6 : 8.2);
   function buildKeys() {
     if (STRINGS()) return buildBoard();
     clear(R2.keysG); clear(R2.plText); R2.gems = [];
     text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
     const L = LAYOUTS[st.inst.family](); R2.layout = L;
     const kg = group(R2.keysG, KX, 0, 0);
+    // the bells' row of keys grows with the levels: it takes the room from the note to the stone's right edge, smaller when it must be
+    if (L.wide) { const x0 = R2.sf.X(noteSU() + 1.4), x1 = 2.85, k = Math.min(1, (x1 - x0) / L.plate[0]), h = L.plate[0] * k / 2; kg.scale.setScalar(k); kg.position.x = K.clamp(KX, x0 + h, x1 - h); }
     add(kg, K.roundedBox(L.plate[0], L.plate[1], 0.03, 0.05, 2), M.stoneDark, 0, 0, 0.012, { cast: false });
     (L.heads || []).forEach(([s, x]) => text(kg, s, x, 0.8, 0.03, { height: 0.13, face: CINZEL, color: '#ffe2a0' }));
     const GEM = (r) => { const s = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); s.rotateX(Math.PI / 2); return s; };
@@ -7223,8 +7227,11 @@ function createGame(E) {
       R2.gems.push({ gd: { s, off, midi: o.midi + off }, k, pearl, on: false });
     }));
   }
+  // the stone's pale panel, as the staff may fill it (face coordinates)
+  const FINGER_WIN = [-0.88, 0.88];
   function setupFinger() {
     if (!hasChart()) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The course data has no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
+    const ns = staffNotes(st.seqs.finger); fitStaff(R2.sf, FINGER_WIN, st.inst.clef, Math.min(...ns.map((n) => reachLo(n))), Math.max(...ns.map((n) => reachHi(n))));
     buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
   }
@@ -7238,7 +7245,7 @@ function createGame(E) {
   function anySeq(n, p) { let out = []; while (out.length < n) out = out.concat(shuffle(p)); out = out.slice(0, n); for (let k = 1; k < out.length; k++) if (out[k].name === out[k - 1].name) { const j = (k + 1) % out.length; [out[k], out[j]] = [out[j], out[k]]; } return out; }
   function newFinger() {
     const s = st.sub, n = s.seq[st.q]; s.n = n; s.locked = false;
-    clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, 8.2, 'w');
+    clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, noteSU(), 'w');
     R2.gems.forEach((g) => { g.on = false; tintTo(g.pearl, C.lit); set(g.pearl, 0); });
     say(STRINGS() ? `Which string and finger play ${sci(n)}? Touch its spot on the fingerboard, then Check.` : `Show the fingering for ${sci(n)}: touch each gem you would press${R2.layout.note ? '. ' + R2.layout.note : ''}`);
   }
@@ -7891,7 +7898,7 @@ function createGame(E) {
   // that game's staff, and casts rays from the camera to points on each note: a point is hidden when another visible object
   // is nearer the camera. Returns [{ note, hidden: [part names] }] for the notes with a hidden part.
   function hiddenParts(root) {
-    root.updateWorldMatrix(true, true); S.camera.updateMatrixWorld(true);
+    S.scene.updateMatrixWorld(true); S.camera.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(), cam = new THREE.Vector3().setFromMatrixPosition(S.camera.matrixWorld), out = []; ray.camera = S.camera;
     const mine = (o) => { for (; o; o = o.parent) if (o === root) return true; return false; };
     const seen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -7916,7 +7923,7 @@ function createGame(E) {
     const s = st.sub; if (!s || !['rhythm', 'finger', 'write', 'read', 'terms', 'keys', 'quiz'].includes(s.kind)) return 'Nothing to check on this island.';
     const u = UNITS.find((x) => x.key === st.inst.key), all = [...new Set([].concat(...u.units))].map(parseNote).sort((a, b) => a.midi - b.midi), res = [];
     const each = (list, draw, root) => list.filter((n) => !only || (n.name || n) === only).forEach((n) => { draw(n); const h = hiddenParts(root()); if (h.length) res.push({ note: typeof n === 'string' ? n : n.name, hidden: [...new Set(h)] }); });
-    if (s.kind === 'finger') each(all, (n) => { clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, 8.2, 'w'); }, () => R2.noteG);
+    if (s.kind === 'finger') each(all, (n) => { clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, noteSU(), 'w'); }, () => R2.noteG);
     else if (s.kind === 'read') each(all, (n) => { clear(R4.noteG); s.nm = writeNote(R4.noteG, R4.sf, st.inst.clef, n, 7.6, 'q'); }, () => R4.noteG);
     else if (s.kind === 'write') each(all.concat([{ name: 'lowest spot', at: () => P_LO }, { name: 'highest spot', at: () => P_HI }]), (n) => { s.p = n.at ? n.at() : pOf(n, st.inst.clef); s.acc = n.acc || 0; s.drag = null; drawWritten(); }, () => R3.noteG);
     else if (s.kind === 'terms') each(TERMS, (t) => termScene(t), () => R5.dyn);
