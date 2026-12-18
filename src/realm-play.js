@@ -348,6 +348,7 @@ function createGame(E) {
   const termPool = () => { const t = chapterTerms(st.inst.clef); return { fresh: termIds(t.fresh), review: termIds(t.review) }; };
   function termSeq() { const t = termPool(); if (!t.review.length) return shuffle(t.fresh).slice(0, 3); const f = shuffle(t.fresh).slice(0, 2); return shuffle(f.concat(shuffle(t.review).slice(0, 3 - f.length))); }
   function resetJourney() {
+    clearFlightProps(); clearDeparture();
     st.events = []; st.fly = null; st.sub = null; say('');
     st.tallies = GAMES.map(() => ({ c: 0, n: 0 })); st.skipped = GAMES.map(() => false); st.stopRes = new Array(NS).fill(null); st.stop = 0;
     st.stopMarks = Array.from({ length: NS }, () => ({ c: 0, n: 0 })); st.reach = 0;
@@ -362,7 +363,7 @@ function createGame(E) {
     audio(); snd.gliss(['Bb3', 'D4', 'F4', 'Bb4', 'C5', 'D5', 'F5', 'Bb5'], 0.2, 0.08); snd.play('sparkle', { gain: 0.25 }, now() + 1.6); snd.gust(2.6, 0.1);
     resetJourney(); fromBackend();
     const k = startAt; startAt = 0;      // a chosen starting stage counts once; climbing again starts at the foot
-    if (k) { for (let i = 0; i < k; i++) histAt(i); propsNear(k); wispTo(restOf(k), 3, 0.15); }
+    if (k) { for (let i = 0; i < k; i++) histAt(i); propsNear(k); flightRange = [0, k]; flightEnds = [-1, k]; showFlightProps(0.3); wispTo(restOf(k), 3, 0.15); }
     flyTo(0.3, hold(k), 2.9 + 0.1 * k, () => startStop(k));
   }
   // clear a game's last result off its props before they appear on the next island
@@ -374,10 +375,73 @@ function createGame(E) {
     if (g === 5) { clear(R6.dyn); R6.keys.forEach((kg) => { const u = kg.userData; u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); }); set(R6.panelM, 0); }
     if (g === 4) { clear(R5.dyn); R5.hlMats = []; tiles.forEach((tb) => { tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); }); }
   }
+  // Keep a non-interactive picture of the departing props when the next island uses the same set.
+  // Labels own their geometry and textures, which the next question may dispose while the picture is still visible.
+  let departure = null, flightRange = null, flightEnds = null;
+  const flightProps = new Map();
+  const hiddenFlightProps = new Map();
+  function discardPicture(picture) {
+    picture.parent.remove(picture);
+    picture.traverse((o) => { if (o.userData.snapshotLabel) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  }
+  function clearDeparture() {
+    if (!departure) return;
+    discardPicture(departure);
+    departure = null;
+  }
+  function copyProps(g, neutral = false) {
+    const omit = neutral ? new Set([
+      ...(g === 0 ? [R1.faceDyn, R1.dynRoot] : []),
+      ...(g === 1 ? [R2.clefG, R2.noteG, R2.keysG, R2.plText] : []),
+      ...(g === 2 ? [R3.clefG, R3.askG, R3.noteG, R3.accG] : []),
+      ...(g === 3 ? [R4.clefG, R4.noteG, ...R4.shields.map((q) => q.userData.labelG)] : []),
+      ...(g === 4 ? [R5.dyn, ...tiles.map((q) => q.userData.label)] : []),
+      ...(g === 5 ? [R6.dyn, ...R6.keys.map((q) => q.userData.labelG)] : []),
+    ]) : null;
+    const copy = (o) => {
+      const data = o.userData; o.userData = {};
+      let c; try { c = o.clone(false); } finally { o.userData = data; }
+      if (data.isLabel) { c.geometry = o.geometry.clone(); c.material = o.material.clone(); if (o.material.map) c.material.map = o.material.map.clone(); c.userData.snapshotLabel = true; }
+      o.children.forEach((child) => { if (!omit || !omit.has(child)) c.add(copy(child)); });
+      return c;
+    };
+    return copy(props[g]);
+  }
+  function keepDeparture(g) {
+    clearDeparture();
+    departure = copyProps(g); props[g].parent.add(departure);
+  }
+  function clearFlightProps() {
+    flightProps.forEach(discardPicture); flightProps.clear();
+    hiddenFlightProps.forEach((visible, prop) => { prop.visible = visible; }); hiddenFlightProps.clear();
+    flightRange = flightEnds = null;
+  }
+  // Until the next question is prepared, show its prop without the previous question's contents.
+  function showUnpreparedDestination(j) {
+    const g = gameOf(j), prop = props[g];
+    if (GAMES[g].soon || prop.parent !== isl[j].g) return;
+    const picture = copyProps(g, true);
+    hiddenFlightProps.set(prop, prop.visible); prop.visible = false;
+    isl[j].g.add(picture); flightProps.set(j, picture);
+  }
+  // Keep pictures only on the two islands the camera is passing, in either direction.
+  function showFlightProps(tau) {
+    if (!flightRange) return;
+    let i = 0; while (i + 1 < NS && tau >= T.arrive[i + 1]) i++;
+    // Every island ahead of the camera's departure, including its destination, stays unprepared.
+    const neutral = (j) => flightEnds && j !== flightEnds[0];
+    hiddenFlightProps.forEach((visible, prop) => { if (!isl.some((island, j) => island.g === prop.parent && neutral(j))) { prop.visible = visible; hiddenFlightProps.delete(prop); } });
+    PLAYED.forEach((g) => { const prop = props[g], j = isl.findIndex((island) => island.g === prop.parent); if (j >= 0 && neutral(j) && !hiddenFlightProps.has(prop)) { hiddenFlightProps.set(prop, prop.visible); prop.visible = false; } });
+    const wanted = [i, i + 1].filter((j) => j >= flightRange[0] && j <= flightRange[1] && j < NS && !GAMES[gameOf(j)].soon && (neutral(j) || props[gameOf(j)].parent !== isl[j].g) && (!departure || departure.parent !== isl[j].g));
+    flightProps.forEach((picture, j) => { if (!wanted.includes(j)) { discardPicture(picture); flightProps.delete(j); } });
+    wanted.forEach((j) => { if (!flightProps.has(j)) { const picture = copyProps(gameOf(j), neutral(j)); if (hiddenFlightProps.has(props[gameOf(j)])) picture.visible = hiddenFlightProps.get(props[gameOf(j)]); isl[j].g.add(picture); flightProps.set(j, picture); } });
+  }
   // each game's props go to the island where it is played next from island k
-  const propsNear = (k) => { const s0 = Math.max(0, k - 1); PLAYED.forEach((g, p) => { tidy(g); let i = s0 + (((p - s0) % NP) + NP) % NP; if (i >= NS) i -= NP; placeProps(g, i); }); };
+  const propsNear = (k) => { const s0 = NP === 1 ? k : Math.max(0, k - 1); PLAYED.forEach((g, p) => { tidy(g); let i = s0 + (((p - s0) % NP) + NP) % NP; if (i >= NS) i -= NP; placeProps(g, i); }); };
   function startStop(j) {
+    clearFlightProps(); clearDeparture();
     const g = gameOf(j);
+    if (NP === 1 && j > 0) tidy(g);
     G.mode = 'play'; G.island = j; G.tau = hold(j); st.stop = j; st.q = lapOf(j); st.captionAt = G.t; say('');
     st.reach = Math.max(st.reach, j); st.began.add(j); histAt(j); playing(j);
     wispTo(restOf(j), 0.6, 0.2); sig('onStop', j);
@@ -390,10 +454,11 @@ function createGame(E) {
     if (!canJump(k)) return false;
     const from = st.stop;
     st.events = []; st.sub = null; say(''); sig('onLeave', from);
-    const m = st.stopMarks[k], tl = st.tallies[gameOf(k)]; tl.c -= m.c; tl.n -= m.n; st.stopMarks[k] = { c: 0, n: 0 }; st.stopRes[k] = null;
     const dur = Math.min(3.6, 1.5 + 0.2 * Math.abs(k - from));
     snd.gust(dur, 0.1); snd.gliss(k < from ? ['G5', 'F5', 'D5', 'C5', 'Bb4', 'G4', 'F4'] : ['F4', 'G4', 'Bb4', 'C5', 'D5', 'F5', 'G5'], 0.085, 0.07, now() + 0.2);
     // halfway, out of sight of both islands, each game's props move to the island where it is played next from k
+    if (gameOf(from) === gameOf(k)) keepDeparture(gameOf(from));
+    flightRange = [Math.min(from, k), Math.max(from, k)]; flightEnds = [from, k]; showFlightProps(G.tau);
     at(dur / 2, () => propsNear(k));
     flyTo(G.tau, hold(k), dur, () => startStop(k));
     wispTo(restOf(k), dur * 0.85, 0.15);
@@ -417,7 +482,8 @@ function createGame(E) {
   // best results, per instrument and chapter (Chapter 1 keeps the key it has always used)
   const bestKey = () => (CH.n === 1 ? st.inst.key : `ch${CH.n}:${st.inst.key}`);
   const pctOf = (t) => (t.n ? Math.round(100 * t.c / t.n) : 0);
-  const mark = (c, n = 1) => { const t = st.tallies[gameOf(st.stop)], m = st.stopMarks[st.stop]; t.c += c; t.n += n; m.c += c; m.n += n; };
+  // A revisit replaces its previous score only when the player actually answers again.
+  const mark = (c, n = 1) => { const t = st.tallies[gameOf(st.stop)], m = st.stopMarks[st.stop]; t.c += c - m.c; t.n += n - m.n; m.c = c; m.n = n; };
   const finalPct = () => { const r = st.tallies.filter((t) => t.n); return r.length ? Math.round(r.reduce((a, t) => a + 100 * t.c / t.n, 0) / r.length) : 0; };
   // one exercise is done: light the island's crystal, then swoop on up the stair
   function saveBest() {
@@ -438,6 +504,13 @@ function createGame(E) {
     if (j < NS - 1) {
       // the game played two islands up was last played behind, out of sight: its props go ahead to that island before it comes into view
       const k = j + 2; if (NP > 2 && k < NS && k >= NP) { tidy(gameOf(k)); placeProps(gameOf(k), k); }
+      if (NP <= 2) {
+        const next = j + 1, g = gameOf(next);
+        if (NP === 1) keepDeparture(g);
+        else tidy(g);
+        placeProps(g, next);
+      }
+      showUnpreparedDestination(j + 1);
       const runs = [['F4', 'G4', 'Bb4', 'C5', 'D5', 'F5', 'G5'], ['G4', 'Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5'], ['Bb4', 'C5', 'D5', 'F5', 'G5', 'Bb5', 'C6'], ['C5', 'D5', 'F5', 'G5', 'Bb5', 'C6', 'D6']];
       snd.gust(1.1, 0.12); snd.gliss(runs[j % 4], 0.085, 0.07, now() + 0.5);
       flyPath([[0, G.tau], [0.6, T.leave[j]], [2.8, T.arrive[j + 1]], [3.4, hold(j + 1)]], () => startStop(j + 1));
@@ -1138,6 +1211,7 @@ function createGame(E) {
     if (st.fly) {
       const f = st.fly, k = f.keys, e = t - f.t0; let j = 1; while (j < k.length - 1 && e > k[j][0]) j++;
       G.tau = K.lerp(k[j - 1][1], k[j][1], K.clamp((e - k[j - 1][0]) / (k[j][0] - k[j - 1][0])));
+      showFlightProps(G.tau);
       if (e >= k[k.length - 1][0]) { st.fly = null; f.then && f.then(); }
     }
     if (G.mode === 'finale') { G.endTau = Math.min(T.end, T.lift + (t - st.endStart)); if (G.endTau >= T.end - 1.2) { G.mode = 'summary'; st.sumAt = t; saveBest(); } }
@@ -1206,10 +1280,17 @@ function createGame(E) {
   }
 
   // ---------------------------------------------------------------- the painted HUD (on the stage's overlay layer)
+  // During a skip, follow the camera without changing which question is being played.
+  function displayStop() {
+    if (G.mode !== 'fly' || !flightRange) return st.stop;
+    let nearest = flightRange[0];
+    for (let i = nearest + 1; i <= flightRange[1]; i++) if (Math.abs(G.tau - hold(i)) < Math.abs(G.tau - hold(nearest))) nearest = i;
+    return nearest;
+  }
   // everything the captions show during Read Rhythms: they are drawn again only when this changes
   function hudKey(t) {
     const s = st.sub, busy = s && s.phase !== 'ready' && s.phase !== 'result';
-    return [st.stop, st.reach, st.hover, st.bpm, st.msg, st.msgKind, t < st.captionAt + 2.8 ? t : '', s && s.phase, busy ? Math.floor((now() - s.t0) / s.beat) : '', finalPct(), st.stopRes].join('|');
+    return [st.stop, displayStop(), st.reach, st.hover, st.bpm, st.msg, st.msgKind, t < st.captionAt + 2.8 ? t : '', s && s.phase, busy ? Math.floor((now() - s.t0) / s.beat) : '', finalPct(), st.stopRes].join('|');
   }
   function drawHud(ctx, t, W, H, { TITLE, OPEN_LINE, VERSION }) {
     st.btns = [];
@@ -1309,10 +1390,11 @@ function createGame(E) {
         // any island already reached can be touched to go back to it
         const SP = H * 0.068, R0 = H * 0.02, gx = H * 0.075, gy = H * 0.14;
         ctx.fillStyle = HUD.panel; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
+        const current = displayStop();
         for (let k = 0; k < NS; k++) {
           const r = k === st.stop && st.sub && st.sub.kind !== 'done' ? null : st.stopRes[k], x = gx + (k % NP) * SP, y = gy + lapOf(k) * SP, go = canJump(k), idx = st.btns.length, hov = go && st.hover === idx;
-          ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1), 0, 7); ctx.fillStyle = r === true ? C.good : r === false ? C.bad : k === st.stop ? '#ffe2a0' : k <= st.reach ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.22)'; ctx.fill();
-          if (hov || k === st.stop) { ctx.lineWidth = H * 0.004; ctx.strokeStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1) + H * 0.006, 0, 7); ctx.stroke(); }
+          ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1), 0, 7); ctx.fillStyle = r === true ? C.good : r === false ? C.bad : k === current ? '#ffe2a0' : k <= st.reach ? 'rgba(255,255,255,0.6)' : 'rgba(255,255,255,0.22)'; ctx.fill();
+          if (hov || k === current) { ctx.lineWidth = H * 0.004; ctx.strokeStyle = '#ffe2a0'; ctx.beginPath(); ctx.arc(x, y, R0 * (hov ? 1.25 : 1) + H * 0.006, 0, 7); ctx.stroke(); }
           st.btns.push({ x: x - SP / 2, y: y - SP / 2, w: SP, h: SP, fn: () => jumpTo(k), off: !go, dot: true });
         }
         // island caption on arrival, then the game's own words at the bottom
