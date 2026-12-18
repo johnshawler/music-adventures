@@ -524,10 +524,11 @@ function createGame(E) {
   // best results, per instrument and chapter (Chapter 1 keeps the key it has always used)
   const bestKey = () => (CH.n === 1 ? st.inst.key : `ch${CH.n}:${st.inst.key}`);
   const pctOf = (t) => (t.n ? Math.round(100 * t.c / t.n) : 0);
-  // Every island counts the same: one point, or for a rhythm the share of it tapped right, however many notes it has.
+  // An island scores one point, or for a rhythm the share of it tapped right, however many notes it has. Each game's islands
+  // make one percentage, and the climb's is the average of its games', so every game counts the same however many islands it has.
   // A revisit replaces its previous score only when the player actually answers again.
   const mark = (c) => { const t = st.tallies[gameOf(st.stop)], m = st.stopMarks[st.stop]; t.c += c - m.c; t.n += 1 - m.n; m.c = c; m.n = 1; };
-  const finalPct = () => { const c = st.tallies.reduce((a, t) => a + t.c, 0), n = st.tallies.reduce((a, t) => a + t.n, 0); return n ? Math.round(100 * c / n) : 0; };
+  const finalPct = (tallies = st.tallies) => { const on = tallies.filter((t) => t.n); return on.length ? Math.round(100 * on.reduce((a, t) => a + t.c / t.n, 0) / on.length) : 0; };
   // one exercise is done: light the island's crystal, then swoop on up the stair
   function saveBest() {
     const best = ((saved.bestPct = saved.bestPct || {})[bestKey()] = saved.bestPct[bestKey()] || []);
