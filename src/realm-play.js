@@ -373,7 +373,7 @@ function createGame(E) {
     st.stopMarks = Array.from({ length: NS }, () => ({ c: 0, n: 0 })); st.reach = 0;
     st.seqs = { finger: [], write: [], read: [], terms: [], keys: [], solfege: [], intervals: [] }; st.rhythmPrev = '';   // filled from the backend (fromBackend)
     st.rhy = []; st.bq = GAMES.map(() => []); st.began = new Set(); BK.climb++;
-    G.doneAt = new Array(NS).fill(-1); G.endTau = -1; G.finAt = null; G.summaryFade = 0;
+    G.doneAt = new Array(NS).fill(-1); G.endTau = -1; G.finAt = null; G.summaryFade = 0; G.summitFinished = false;
     resetTiles(); PLAYED.forEach((g, k) => placeProps(g, k));
     WS.free = false; WS.pos.copy(restOf(0));
   }
@@ -403,6 +403,7 @@ function createGame(E) {
   function discardPicture(picture) {
     picture.parent.remove(picture);
     picture.traverse((o) => { if (o.userData.snapshotLabel) { o.geometry.dispose(); if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    (picture.userData.neutralMaterials || []).forEach((m) => m.dispose());
   }
   function clearDeparture() {
     if (!departure) return;
@@ -419,14 +420,34 @@ function createGame(E) {
       ...(g === 5 ? [R6.dyn, ...R6.keys.map((q) => q.userData.labelG)] : []),
       ...(QUIZ[g] ? [QUIZ[g].dyn, ...QUIZ[g].cards.map((q) => q.userData.labelG)] : []),
     ]) : null;
+    // Answer feedback materials are shared by the live prop. Give neutral pictures their own
+    // resting colours so resetting them does not erase feedback on the island being left.
+    const feedback = neutral ? new Set([
+      ...(g === 1 ? R2.gems.map((q) => q.pearl) : []),
+      ...(g === 2 ? R3.seals.map((q) => q.userData.mat) : []),
+      ...(g === 3 ? R4.shields.map((q) => q.userData.mat) : []),
+      ...(g === 4 ? tiles.map((q) => q.userData.mat) : []),
+      ...(g === 5 ? [R6.panelM, ...R6.keys.map((q) => q.userData.tagMat)] : []),
+    ]) : null;
+    const neutralMaterials = new Map();
     const copy = (o) => {
       const data = o.userData; o.userData = {};
       let c; try { c = o.clone(false); } finally { o.userData = data; }
       if (data.isLabel) { c.geometry = o.geometry.clone(); c.material = o.material.clone(); if (o.material.map) c.material.map = o.material.map.clone(); c.userData.snapshotLabel = true; }
+      else if (feedback && feedback.has(o.material)) {
+        if (!neutralMaterials.has(o.material)) {
+          const m = o.material.clone(), u = o.material.userData;
+          m.color.copy(u.c0); m.emissive.copy(u.e0); m.emissiveIntensity = u.rest;
+          neutralMaterials.set(o.material, m);
+        }
+        c.material = neutralMaterials.get(o.material);
+      }
       o.children.forEach((child) => { if (!omit || !omit.has(child)) c.add(copy(child)); });
       return c;
     };
-    return copy(props[g]);
+    const picture = copy(props[g]);
+    if (neutralMaterials.size) picture.userData.neutralMaterials = [...neutralMaterials.values()];
+    return picture;
   }
   function keepDeparture(g) {
     clearDeparture();
@@ -547,17 +568,18 @@ function createGame(E) {
     if (S.start) S.start();
     at(S.dur, endSummit);
   }
-  function endSummit() { if (G.mode !== 'summit' || st.summitDone) return; st.summitDone = true; G.mode = 'fly'; finale(); }
-  function finale() {
+  function endSummit() { if (G.mode !== 'summit' || st.summitDone) return; st.summitDone = true; G.summitFinished = true; finale(true); }
+  function finale(fromSummit = false) {
     // the eight cards turn to light and fly together; where they meet, the chapter's finish ignites (finale.js)
-    flyPath([[0, G.tau], [0.7, T.lift - 0.01], [1.2, T.lift]], () => {
+    const start = () => {
       G.mode = 'finale'; G.endTau = T.lift; st.endStart = G.finAt = G.t; launchTiles();
       snd.play('riser', { gain: 0.28, dur: 1.3 }); snd.gust(1.6, 0.1, now() + 0.1);
       tiles.forEach((_, j) => { snd.play('swish', { gain: 0.2, dur: 0.3 }, now() + j * T.gap); snd.pluck(['Bb3', 'D4', 'F4', 'Bb4', 'D5', 'F5', 'Bb5', 'D6'][j], 0.5, 0.07, now() + j * T.gap + 0.1); });
       const ti = now() + FIN.IGN; snd.play('stamp', { gain: 0.4 }, ti - 0.03); snd.play('ding', { gain: 0.4, f: 'Bb5' }, ti); snd.play('ding', { gain: 0.28, f: 'F6' }, ti);
       FIN.sound(snd, ti);
       [2.3, 2.6, 3.1].forEach((d, i) => { snd.play('pop', { gain: 0.24, f: 520 + i * 90 }, ti + d); snd.pluck(['Bb4', 'D5', 'F5'][i], i === 2 ? 1.5 : 0.6, 0.1, ti + d); });
-    });
+    };
+    if (fromSummit) start(); else flyPath([[0, G.tau], [0.7, T.lift - 0.01], [1.2, T.lift]], start);
   }
   const tileStart = (j) => T.lift + j * T.gap;
   function toTitle() {

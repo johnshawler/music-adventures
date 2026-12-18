@@ -1037,13 +1037,13 @@
           R.vignette = K.lerp(0.22, BASE.vignette, day); R.grain = BASE.grain * (0.5 + 0.5 * day); R.bloom = K.lerp(0.62, BASE.bloom, day); R.ca = BASE.ca * day;
           const tau = et >= 0 ? et : G.tau;
           const c = camAt(tau); let pos = uncyl(c.pos), aim = uncyl(c.aim), sw = 0;
-          // a chapter's summit: blend out to its own camera, and back again before the finish
+          // Hold the summit view as the world darkens and the finish appears in front of it.
           const SM = SIG.summit;
-          if (G.mode === 'summit' && SM) {
-            const u = K.clamp((t - G.summitAt) / SM.dur); sw = K.ease.inOut(K.seg(u, 0, 0.16)) * (1 - K.ease.inOut(K.seg(u, 0.88, 1)));
+          if (SM && (G.mode === 'summit' || (G.summitFinished && et >= 0))) {
+            const u = G.mode === 'summit' ? K.clamp((t - G.summitAt) / SM.dur) : 1; sw = K.ease.inOut(K.seg(u, 0, 0.16));
             const v = SM.cam(K.clamp((u - 0.04) / 0.86));
             pos = pos.map((x, i) => K.lerp(x, v.pos[i], sw)); aim = aim.map((x, i) => K.lerp(x, v.aim[i], sw));
-            if (SM.update) SM.update(K.clamp((u - 0.04) / 0.86), pos, t);
+            if (G.mode === 'summit' && SM.update) SM.update(K.clamp((u - 0.04) / 0.86), pos, t);
           }
           K.look(camera, pos, aim, FOV);
           FIN.update(et >= 0 && G.finAt != null ? t - G.finAt : -1, camera);
