@@ -258,8 +258,10 @@ function createGame(E) {
   }
   // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
   async function anonLookup() {
+    BK.best = new Array(NS).fill(null);
     const inst = st.inst, a = await LINK.anonymous(BK.noInst ? null : instIdOf(inst));
-    if (st.inst !== inst || G.mode !== 'title') return;
+    if (st.inst !== inst) return;
+    recallBest(a); if (G.mode !== 'title') return;
     const rs = a && a.resume; BK.resume = null; startAt = first;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) {
       BK.resume = rs; startAt = Math.max(0, resumeAt(rs));
@@ -280,6 +282,33 @@ function createGame(E) {
     if (!params.has('stage')) startAt = indices.find((j) => results[j] == null);
     LINK.tell(`Restored level ${CH.n}'s saved answers with a fresh set of questions.`);
   }
+  // The best result on each island over every climb: { c: its score, 0 to 1, ok: ever answered right }, or null if never
+  // answered. Climbing again never lowers it. It is saved with the climb, and the level's snapshot (report) is made from it,
+  // so the teacher console shows each island's best.
+  BK.best = new Array(NS).fill(null);
+  const better = (a, b) => (a && b ? { c: Math.max(a.c, b.c), ok: a.ok || b.ok } : a || b || null);
+  // the saved climb's bests, joined to any made since the page loaded
+  function recallBest(session) {
+    const was = new Array(NS).fill(null), c = session && session.last;
+    if (c && c.inst === st.inst.key && Array.isArray(c.ids) && c.ids.length === NS && c.ids.every((id, j) => id === STAGES[j].id)) {
+      for (let j = 0; j < NS; j++) {
+        const b = Array.isArray(c.best) ? c.best[j] : null, m = Array.isArray(c.marks) ? c.marks[j] : null, r = c.results[j];
+        if (b && b.c >= 0 && b.c <= 1) was[j] = { c: +b.c, ok: !!b.ok };
+        else if (r != null) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
+      }
+    } else if (!c) {
+      // a playthrough that kept only the level's outcomes (see restoreLevelSummary)
+      const p = session && session.playthrough, level = p && p.summary && (p.summary.levels || []).find((x) => x.level === CH.n);
+      const indices = STAGES.map((_, j) => j).filter((j) => asks(gameOf(j)));
+      if (level && Array.isArray(level.questions) && level.questions.length === indices.length) indices.forEach((j, i) => { const r = level.questions[i]; if (typeof r === 'boolean') was[j] = { c: r ? 1 : 0, ok: r }; });
+    }
+    BK.best = was.map((b, j) => better(b, BK.best[j]));
+  }
+  function keepBest(j) {
+    const m = st.stopMarks[j]; if (m && m.n) BK.best[j] = better(BK.best[j], { c: m.c / m.n, ok: !!st.stopRes[j] });
+  }
+  // the best results as tallies, one per game
+  const bestTallies = () => GAMES.map((_, g) => BK.best.reduce((t, b, j) => (b && gameOf(j) === g ? { c: t.c + b.c, n: t.n + 1 } : t), { c: 0, n: 0 }));
   const resumeComplete = (rs) => rs && STAGES.every((_, j) => {
     const g = gameOf(j), r = lapOf(j);
     return !asks(g) || (Array.isArray(rs.questions[g]) && shown(g, rs.questions[g][r]) != null);
@@ -321,6 +350,7 @@ function createGame(E) {
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
+    recallBest(s);
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
     if (!BK.resume) restoreLevelSummary(s);
@@ -336,9 +366,9 @@ function createGame(E) {
       const b = st.sub && st.sub.barOk; if (!b || b.length !== q.measures.length) return;
       answer = { activity: 'read_rhythms', meter: q.meter, measures: q.measures.map((x, i) => Object.assign({ measure_item_id: x.measure_item_id, correct: b[i] }, x.tied_to_next ? { tied_to_next: true } : {})) };
     } else answer = { item_id: q.item_id, outcome: ok ? 'correct' : 'wrong' };
-    const ours = STAGES.map((_, k) => k).filter((k) => st.bq[gameOf(k)][lapOf(k)]), questions = ours.map((k) => (st.stopRes[k] == null ? null : !!st.stopRes[k]));
-    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)), asked: ours, marks: st.stopMarks.map(({ c, n }) => ({ c, n })) },
-      { level: CH.n, complete: questions.every((r) => r != null), questions, percentage: finalPct() }, answer);
+    const ours = STAGES.map((_, k) => k).filter((k) => st.bq[gameOf(k)][lapOf(k)]), questions = ours.map((k) => (BK.best[k] ? BK.best[k].ok : null));
+    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)), asked: ours, marks: st.stopMarks.map(({ c, n }) => ({ c, n })), best: BK.best },
+      { level: CH.n, complete: questions.every((r) => r != null), questions, percentage: finalPct(bestTallies()) }, answer);
   }
 
   // ---------------------------------------------------------------- flow: title, flights, islands, the ending
@@ -532,11 +562,11 @@ function createGame(E) {
   // one exercise is done: light the island's crystal, then swoop on up the stair
   function saveBest() {
     const best = ((saved.bestPct = saved.bestPct || {})[bestKey()] = saved.bestPct[bestKey()] || []);
-    st.tallies.forEach((tl, i) => { if (tl.n) best[i] = Math.max(best[i] == null ? 0 : best[i], pctOf(tl)); }); persist();
+    bestTallies().forEach((tl, i) => { if (tl.n) best[i] = Math.max(best[i] == null ? 0 : best[i], pctOf(tl)); }); persist();
   }
   function finishStop() {
     const j = st.stop; if (st.sub && st.sub.kind === 'done') return;
-    report(j);
+    keepBest(j); report(j);
     G.doneAt[j] = G.t; snd.play('sparkle', { gain: 0.42 }); snd.play('bell', { gain: 0.24, f: ['Bb5', 'C6', 'D6', 'Eb6', 'F6', 'G6'][gameOf(j)] || 'C6' });
     st.sub = { kind: 'done' };
     at(1.4, () => leaveStop(j));

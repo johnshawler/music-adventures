@@ -90,7 +90,8 @@ const LINK = (() => {
     const saved = climbs[CH.n];
     const resume = saved && saved.chapter === CH.n && Array.isArray(saved.results) && resumeAt(saved) >= 0 && saved.results.some((r) => r != null) ? saved : null;
     if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
-    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
+    // last: this chapter's saved climb even when it is finished, for its best result on each island (keepBest, realm-play.js)
+    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume, last: saved || null };
   }
 
   // No student: the backend keeps the climb in this browser's session (its TACHIKAWA_ANON cookie), keyed by course, frontend
