@@ -46,7 +46,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
   BACKEND.ready = link.then((L) => L.api()).then((api) => {
     host = new URL(api).host; const id = q.get('studentid');
     // the test students are the backend's dummy accounts (sandbox); a student's course list may have private courses
-    return Promise.all([get(api + 'courses.php' + (/^\d+$/.test(id || '') ? '?sandbox&user_id=' + id : '')), get(api + 'users.php?sandbox')]);
+    return Promise.all([get(api + 'courses.php' + (/^\d+$/.test(id || '') ? '?sandbox&user_id=' + id : q.has('sandbox') ? '?sandbox' : '')), get(api + 'users.php?sandbox')]);
   }).then(([courses, users]) => {
     // the courses: choosing one opens its map, with no student
     csel.replaceChildren(...(Array.isArray(courses) ? courses : []).map((c) => new Option(`${c.name} (${c.id})`, c.id)));

@@ -204,7 +204,7 @@ function createGame(E) {
       LINK.tell('Picked up the saved climb where it stopped.');
     }
     const ok = fill(BK.qs);
-    fetchSet();   // the next climb's set, while this one is played
+    BK.qs = null;   // request another set only when the player chooses to climb again
     return ok;
   }
   // The game never makes up its own questions: every island plays one the backend sent. Until a full set is here (BK.qs)
@@ -215,6 +215,8 @@ function createGame(E) {
   // the next climb's questions, as each game's playable ones in order; a short set is topped up (three asks at most)
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
+    if (await LINK.savesFinished() === false) { holdOn('An answer could not be saved.', 'Reload before starting another climb.'); return; }
+    if (my !== BK.asks) return;
     if (STUCK) return;
     window.HOLD = null;   // (what stopped the last instrument may not stop this one)
     const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
@@ -255,9 +257,16 @@ function createGame(E) {
       LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
     }
   }
+  const resumeComplete = (rs) => rs && STAGES.every((_, j) => {
+    const g = gameOf(j), r = lapOf(j);
+    return !asks(g) || (Array.isArray(rs.questions[g]) && shown(g, rs.questions[g][r]) != null);
+  });
+  const prepareQuestions = () => { if (resumeComplete(BK.resume)) BK.qs = GAMES.map(() => []); else fetchSet(); };
   const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
+      // A requested sandbox student must never fall back to an anonymous climb.
+      if (params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '')) return;
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;
       // answers are not saved (there is no playthrough without a student)
       // (a test student whose playthrough could not be looked up plays this way too, on their own instrument)
@@ -274,8 +283,9 @@ function createGame(E) {
         if (!def && !chosen) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
         if (!chosen && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
-      BK.on = true; BK.anon = true; BK.types = types; fetchSet();
-      if (!want) anonLookup();
+      BK.on = true; BK.anon = true; BK.types = types;
+      if (!want) await anonLookup();
+      prepareQuestions();
       if (!want && !PLAYED.every((g) => GAMES[g].soon)) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
       return;
     }
@@ -288,7 +298,7 @@ function createGame(E) {
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
-    fetchSet();   // (a saved climb takes these for any island it has no question for)
+    prepareQuestions();   // a complete saved set needs no new questions
     LINK.tell(`${s.student.name}: ${s.course.course_name}, ${inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
   });
   // one answer to a backend question: saved with the climb so far and the level's snapshot
@@ -1328,7 +1338,7 @@ function createGame(E) {
       PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : g.soon ? 'coming soon' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       if (a > 0.9) {
-        row([{ label: 'Climb again', fn: begin }], H * 0.932);
+        row([{ label: 'Climb again', fn: async () => { if (!BK.qs) await fetchSet(); begin(); } }], H * 0.932);
       }
     }
   }

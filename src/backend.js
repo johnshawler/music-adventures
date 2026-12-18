@@ -28,10 +28,10 @@ const LINK = (() => {
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const api = () => Promise.resolve(BACKEND_URL);
   // cred: send the backend's session cookie (an anonymous climb, LINK.anonymous)
-  // The test page's students are the backend's dummy accounts: with one chosen every request says sandbox, as the guide asks.
-  const dummy = () => B() && B().student;
+  const sandboxId = params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '') ? +params.get('studentid') : null;
+  const dummy = () => sandboxId && ((B() && B().student) || who || { id: sandboxId });
   async function call(path, body, cred = false) {
-    if (dummy()) path += (path.includes('?') ? '&' : '?') + 'sandbox';
+    if (params.has('sandbox')) path += (path.includes('?') ? '&' : '?') + 'sandbox';
     const base = await api(), opt = cred ? { credentials: 'include' } : {};
     const r = await fetch(base + path, body ? Object.assign(opt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : opt);
     let data = null; try { data = await r.json(); } catch (e) {}
@@ -42,17 +42,26 @@ const LINK = (() => {
 
   function session() {
     return sess || (sess = (async () => {
-      const b = B(); if (!b || !b.ready) return null;
-      try { await b.ready; } catch (e) { return null; }
-      const s = b.student;
-      if (!s) return null;
-      // the student plays the page's course (the backend no longer gives a student a course; if it does, theirs), on their
-      // instrument, or with none the course's default (a course that needs an instrument refuses a request without one)
-      who = s; ctx = Object.assign({ student_id: +s.id, frontend: FRONTEND, course_id: s.course_id != null ? +s.course_id : COURSE }, s.instrument_id != null ? { instrument_id: +s.instrument_id } : {});
-      if (ctx.instrument_id == null) { const c = await listed(ctx.course_id); if (c && +c.requires_instrument && c.default_instrument_id) ctx.instrument_id = +c.default_instrument_id; }
+      const b = B();
+      if (!sandboxId) return null;
+      if (b && b.ready) { try { await b.ready; } catch (e) { /* Look up the student below. */ } }
+      let s = b && b.student && +b.student.id === sandboxId ? { ...b.student } : null;
+      if (!s) {
+        try {
+          s = await call('users.php?' + new URLSearchParams({ user_id: sandboxId }));
+          if (!s || +s.id !== sandboxId || s.role !== 'student') throw new Error('Invalid student');
+        } catch (err) {
+          console.error('Sandbox student lookup:', err);
+          window.HOLD = ['Could not load the sandbox student.', 'Check the student ID and backend, then reload.'];
+          return null;
+        }
+      }
+      who = s; ctx = { student_id: sandboxId, frontend: FRONTEND, course_id: COURSE };
       let data;
-      // (if the lookup fails the climb goes on without the student's playthrough: the backend's questions for their instrument, nothing saved)
-      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}), so this climb saves nothing.`, true); return null; }
+      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); }
+      catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
+      s.instrument_id = data.effective_instrument_id ?? null;
+      if (s.instrument_id != null) ctx.instrument_id = +s.instrument_id;
       const a = adopt(data, s.name);
       return a && Object.assign({ student: s }, a);
     })());
@@ -116,11 +125,15 @@ const LINK = (() => {
       .catch((err) => { console.error('Backend course structure:', err); return null; }));
   }
   async function course() { const s = await session(); return s ? s.course : structure(); }
-  // a course as the backend's course list gives it (the chosen student's list, which may have private courses), or null
-  let listP = null;
+  // Look up only the selected course, using the sandbox student as viewer when present.
+  const courseInfoCache = new Map();
   async function listed(id) {
-    listP = listP || call('courses.php' + (dummy() ? '?user_id=' + dummy().id : '')).catch((err) => { console.error('Backend course list:', err); return null; });
-    const list = await listP; return (Array.isArray(list) ? list : []).find((c) => c && +c.id === +id) || null;
+    if (!courseInfoCache.has(id)) {
+      const args = new URLSearchParams({ course_id: id });
+      if (dummy()) args.set('user_id', dummy().id);
+      courseInfoCache.set(id, call('courses.php?' + args).catch((err) => { console.error('Backend course lookup:', err); return null; }));
+    }
+    return courseInfoCache.get(id);
   }
   async function courseInfo() { const s = await session(); return listed(s ? s.course.course_id : COURSE); }
   let catP = null, catalogue = [];
@@ -162,7 +175,8 @@ const LINK = (() => {
       pt = p ? { id: p.id, revision: p.revision } : { id: null, revision: null };
       return !!(p && p.state && p.state.saves >= n);
     };
-    return (chain = chain.then(async () => {
+    return (chain = chain.then(async (previous) => {
+      if (previous === false) return false;
       try { await once(); }
       catch (err) {
         console.warn('Backend save:', err);
@@ -184,7 +198,7 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, get student() { return who; } };
+  return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the test page's student list waits for it (src/dev-students.html)

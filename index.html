@@ -5049,10 +5049,10 @@ const LINK = (() => {
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const api = () => Promise.resolve(BACKEND_URL);
   // cred: send the backend's session cookie (an anonymous climb, LINK.anonymous)
-  // The test page's students are the backend's dummy accounts: with one chosen every request says sandbox, as the guide asks.
-  const dummy = () => B() && B().student;
+  const sandboxId = params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '') ? +params.get('studentid') : null;
+  const dummy = () => sandboxId && ((B() && B().student) || who || { id: sandboxId });
   async function call(path, body, cred = false) {
-    if (dummy()) path += (path.includes('?') ? '&' : '?') + 'sandbox';
+    if (params.has('sandbox')) path += (path.includes('?') ? '&' : '?') + 'sandbox';
     const base = await api(), opt = cred ? { credentials: 'include' } : {};
     const r = await fetch(base + path, body ? Object.assign(opt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : opt);
     let data = null; try { data = await r.json(); } catch (e) {}
@@ -5063,17 +5063,26 @@ const LINK = (() => {
 
   function session() {
     return sess || (sess = (async () => {
-      const b = B(); if (!b || !b.ready) return null;
-      try { await b.ready; } catch (e) { return null; }
-      const s = b.student;
-      if (!s) return null;
-      // the student plays the page's course (the backend no longer gives a student a course; if it does, theirs), on their
-      // instrument, or with none the course's default (a course that needs an instrument refuses a request without one)
-      who = s; ctx = Object.assign({ student_id: +s.id, frontend: FRONTEND, course_id: s.course_id != null ? +s.course_id : COURSE }, s.instrument_id != null ? { instrument_id: +s.instrument_id } : {});
-      if (ctx.instrument_id == null) { const c = await listed(ctx.course_id); if (c && +c.requires_instrument && c.default_instrument_id) ctx.instrument_id = +c.default_instrument_id; }
+      const b = B();
+      if (!sandboxId) return null;
+      if (b && b.ready) { try { await b.ready; } catch (e) { /* Look up the student below. */ } }
+      let s = b && b.student && +b.student.id === sandboxId ? { ...b.student } : null;
+      if (!s) {
+        try {
+          s = await call('users.php?' + new URLSearchParams({ user_id: sandboxId }));
+          if (!s || +s.id !== sandboxId || s.role !== 'student') throw new Error('Invalid student');
+        } catch (err) {
+          console.error('Sandbox student lookup:', err);
+          window.HOLD = ['Could not load the sandbox student.', 'Check the student ID and backend, then reload.'];
+          return null;
+        }
+      }
+      who = s; ctx = { student_id: sandboxId, frontend: FRONTEND, course_id: COURSE };
       let data;
-      // (if the lookup fails the climb goes on without the student's playthrough: the backend's questions for their instrument, nothing saved)
-      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); } catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}), so this climb saves nothing.`, true); return null; }
+      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); }
+      catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
+      s.instrument_id = data.effective_instrument_id ?? null;
+      if (s.instrument_id != null) ctx.instrument_id = +s.instrument_id;
       const a = adopt(data, s.name);
       return a && Object.assign({ student: s }, a);
     })());
@@ -5137,11 +5146,15 @@ const LINK = (() => {
       .catch((err) => { console.error('Backend course structure:', err); return null; }));
   }
   async function course() { const s = await session(); return s ? s.course : structure(); }
-  // a course as the backend's course list gives it (the chosen student's list, which may have private courses), or null
-  let listP = null;
+  // Look up only the selected course, using the sandbox student as viewer when present.
+  const courseInfoCache = new Map();
   async function listed(id) {
-    listP = listP || call('courses.php' + (dummy() ? '?user_id=' + dummy().id : '')).catch((err) => { console.error('Backend course list:', err); return null; });
-    const list = await listP; return (Array.isArray(list) ? list : []).find((c) => c && +c.id === +id) || null;
+    if (!courseInfoCache.has(id)) {
+      const args = new URLSearchParams({ course_id: id });
+      if (dummy()) args.set('user_id', dummy().id);
+      courseInfoCache.set(id, call('courses.php?' + args).catch((err) => { console.error('Backend course lookup:', err); return null; }));
+    }
+    return courseInfoCache.get(id);
   }
   async function courseInfo() { const s = await session(); return listed(s ? s.course.course_id : COURSE); }
   let catP = null, catalogue = [];
@@ -5183,7 +5196,8 @@ const LINK = (() => {
       pt = p ? { id: p.id, revision: p.revision } : { id: null, revision: null };
       return !!(p && p.state && p.state.saves >= n);
     };
-    return (chain = chain.then(async () => {
+    return (chain = chain.then(async (previous) => {
+      if (previous === false) return false;
       try { await once(); }
       catch (err) {
         console.warn('Backend save:', err);
@@ -5205,7 +5219,7 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, get student() { return who; } };
+  return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the test page's student list waits for it (src/dev-students.html)
@@ -6506,7 +6520,7 @@ function createGame(E) {
       LINK.tell('Picked up the saved climb where it stopped.');
     }
     const ok = fill(BK.qs);
-    fetchSet();   // the next climb's set, while this one is played
+    BK.qs = null;   // request another set only when the player chooses to climb again
     return ok;
   }
   // The game never makes up its own questions: every island plays one the backend sent. Until a full set is here (BK.qs)
@@ -6517,6 +6531,8 @@ function createGame(E) {
   // the next climb's questions, as each game's playable ones in order; a short set is topped up (three asks at most)
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
+    if (await LINK.savesFinished() === false) { holdOn('An answer could not be saved.', 'Reload before starting another climb.'); return; }
+    if (my !== BK.asks) return;
     if (STUCK) return;
     window.HOLD = null;   // (what stopped the last instrument may not stop this one)
     const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
@@ -6557,9 +6573,16 @@ function createGame(E) {
       LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
     }
   }
+  const resumeComplete = (rs) => rs && STAGES.every((_, j) => {
+    const g = gameOf(j), r = lapOf(j);
+    return !asks(g) || (Array.isArray(rs.questions[g]) && shown(g, rs.questions[g][r]) != null);
+  });
+  const prepareQuestions = () => { if (resumeComplete(BK.resume)) BK.qs = GAMES.map(() => []); else fetchSet(); };
   const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
+      // A requested sandbox student must never fall back to an anonymous climb.
+      if (params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '')) return;
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;
       // answers are not saved (there is no playthrough without a student)
       // (a test student whose playthrough could not be looked up plays this way too, on their own instrument)
@@ -6576,8 +6599,9 @@ function createGame(E) {
         if (!def && !chosen) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
         if (!chosen && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
-      BK.on = true; BK.anon = true; BK.types = types; fetchSet();
-      if (!want) anonLookup();
+      BK.on = true; BK.anon = true; BK.types = types;
+      if (!want) await anonLookup();
+      prepareQuestions();
       if (!want && !PLAYED.every((g) => GAMES[g].soon)) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
       return;
     }
@@ -6590,7 +6614,7 @@ function createGame(E) {
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
-    fetchSet();   // (a saved climb takes these for any island it has no question for)
+    prepareQuestions();   // a complete saved set needs no new questions
     LINK.tell(`${s.student.name}: ${s.course.course_name}, ${inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
   });
   // one answer to a backend question: saved with the climb so far and the level's snapshot
@@ -7630,7 +7654,7 @@ function createGame(E) {
       PLAYED.forEach((i, p) => { const g = GAMES[i], tl = st.tallies[i], x = W / 2 + (p - (NP - 1) / 2) * W * (NP > 5 ? 0.148 : 0.17), e = K.seg(t, st.sumAt + 0.5 + p * 0.1, st.sumAt + 0.9 + p * 0.1, K.ease.out); ctx.globalAlpha = a * e; ctx.fillStyle = '#d8cfdf'; ctx.fillText(g.name, x, y0 + H * (0.058 + 0.01 * (1 - e))); ctx.fillStyle = FIN.accent; ctx.fillText(tl && tl.n ? pctOf(tl) + '%' : g.soon ? 'coming soon' : st.skipped[i] ? 'no chart yet' : 'not played', x, y0 + H * (0.092 + 0.01 * (1 - e))); });
       ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       if (a > 0.9) {
-        row([{ label: 'Climb again', fn: begin }], H * 0.932);
+        row([{ label: 'Climb again', fn: async () => { if (!BK.qs) await fetchSet(); begin(); } }], H * 0.932);
       }
     }
   }
