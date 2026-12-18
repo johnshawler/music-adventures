@@ -20,6 +20,9 @@
 //   LINK.save(state, progress, answer)   one answer with the climb's checkpoint and the level's snapshot, saved in order
 //   LINK.reset()          delete the saved playthrough (learning history stays)
 // Each step is told to the page as a 'backend' event: { text, bad }.
+// the island a saved climb goes on from: its first unanswered one, or -1 when it is finished. An island that asks nothing (a
+// Coming soon sign, a skipped Fingering Trainer) never has an answer, so the climb says which ones ask (older ones don't).
+const resumeAt = (rs) => rs.results.findIndex((r, j) => r == null && (!Array.isArray(rs.asked) || rs.asked.includes(j)));
 const LINK = (() => {
   const COURSE = COURSE_ID;   // the course a page without a student follows: ?courseid (src/chapters.js), Band 1 when absent
   const STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
@@ -82,7 +85,7 @@ const LINK = (() => {
     // a saved climb this game can pick up: the same format, this chapter, unfinished
     const st = p && p.state_version === STATE_VERSION && p.state && p.state.format === FORMAT ? p.state : null;
     if (st && Number.isSafeInteger(st.saves)) saves = st.saves;
-    const resume = st && st.chapter === CH.n && Array.isArray(st.results) && st.results.some((r) => r == null) && st.results.some((r) => r != null) ? st : null;
+    const resume = st && st.chapter === CH.n && Array.isArray(st.results) && resumeAt(st) >= 0 && st.results.some((r) => r != null) ? st : null;
     if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
     return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
   }

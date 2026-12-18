@@ -32,7 +32,7 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
   // a climb saved on the backend (src/backend.js) part-way through comes back with its own length, at its first unanswered stage
   const ask = async () => {
     const s = await LINK.session(), r = s && s.resume;
-    if (r && Array.isArray(r.ids) && r.ids.length === r.results.length) return { stages: r.ids.length, start: r.ids[r.results.findIndex((x) => x == null)] };
+    if (r && Array.isArray(r.ids) && r.ids.length === r.results.length) return { stages: r.ids.length, start: r.ids[resumeAt(r)] };
     return B && B.getPlan ? B.getPlan({ chapter: CH.n }) : null;
   };
   if (params.has('ch')) try { plan = await Promise.race([ask(), new Promise((r) => setTimeout(r, 4000))]); } catch (err) { console.error('Stage plan:', err); }

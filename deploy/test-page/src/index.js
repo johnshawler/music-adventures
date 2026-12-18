@@ -1,4 +1,4 @@
-// johnshawler.com/adventures/test/: the game with the development controls, built from the test branch into page.html.
+// johnshawler.com/adventures/test/: the game with the development controls, built by publish-test.py into page.html.
 // ?courseid= and ?studentid= are read by the page (src/chapters.js, src/dev-students.html).
 import page from './page.html';
 const send = (status, type, body, more = {}) => new Response(body, { status, headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', ...more } });
