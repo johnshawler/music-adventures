@@ -2298,7 +2298,7 @@ window.CLAY_WORLDS = CLAY_WORLDS; window.clayKit = clayKit;
 // default_instrument_id for it, src/realm-play.js); the instrument menu can change it.
 const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
-window.COURSE_ID = COURSE_ID;   // the test page's course menu reads it (src/dev-students.html)
+window.COURSE_ID = COURSE_ID;   // the local test build's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
 const UNITS = [{"key":"flute","name":"Flute","clef":"treble","family":"flute","units":[["D5","Eb5","F5"],["Bb4","C5"],["G5"],["A4"],["Ab5"],["Ab4"],["A5","Bb5"],["E5"],["F#5"],["Eb4","F4","G4"],["D4"],["C6"]],"fing":{"74":12160,"75":12224,"77":15936,"70":12864,"72":4160,"79":15424,"69":14400,"80":15426,"68":15426,"81":14400,"82":12864,"76":16192,"78":15552,"63":16320,"65":15936,"67":15424,"62":16256,"84":4160}},{"key":"oboe","name":"Oboe","clef":"treble","family":null,"units":[["D5","Eb5","F5"],["Bb4","C5"],["G5"],["A4"],["Ab5"],["F4","G4","Ab4"],["A5","Bb5"],["E4","E5"],["F#4","F#5"],["Eb4"],["D4"],["C6"]],"fing":{}},{"key":"clarinet","name":"Clarinet","clef":"treble","family":"clarinet","units":[["E4","F4","G4"],["C4","D4"],["A4"],["B3"],["Bb4"],["G3","A3","Bb3"],["F#4"],["F3"],["E3"],["D5","E5","F5"],["C5","G5"],["B4"]],"fing":{"64":48,"65":32,"67":0,"60":240,"62":112,"69":2,"59":131312,"70":10,"55":401648,"57":139504,"58":8432,"66":16,"53":4595952,"52":4628720,"74":401656,"76":139512,"77":8440,"72":4595960,"79":248,"71":4628728}},{"key":"bassoon","name":"Bassoon","clef":"bass","family":null,"units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["Db3"],["C4"]],"fing":{}},{"key":"saxophone","name":"Alto Saxophone","clef":"treble","family":"sax","units":[["B4","C5","D5"],["G4","A4"],["E5"],["F#4"],["Bb4","F5"],["D4","E4","F4"],["F#5"],["G5"],["C#5"],["C4"],["A5","B5"],["C6"]],"fing":{"71":2097152,"72":1048576,"74":4128776,"67":3670016,"69":3145728,"76":4063240,"66":3801088,"70":2359296,"77":3932168,"62":4128768,"64":4063232,"65":3932160,"78":3801096,"79":3670024,"73":0,"60":4132864,"81":3145736,"83":2097160,"84":1048584}},{"key":"tenorsaxophone","name":"Tenor Saxophone","clef":"treble","family":"sax","units":[["E5","F5","G5"],["C5","D5"],["A5"],["B4"],["Bb5"],["G4","A4","Bb4"],["B5","C6"],["F#5"],["F4"],["E4","F#4"],["D4","C4"],["D6"]],"fing":{"76":4063240,"77":3932168,"79":3670024,"72":1048576,"74":4128776,"81":3145736,"71":2097152,"82":2359304,"67":3670016,"69":3145728,"70":2359296,"83":2097160,"84":1048584,"78":3801096,"65":3932160,"64":4063232,"66":3801088,"62":4128768,"60":4132864,"86":24}},{"key":"trumpet","name":"Trumpet","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]],"fing":{"64":6,"65":2,"67":0,"60":0,"62":10,"69":6,"59":4,"70":2,"58":2,"71":4,"72":0,"66":4,"74":2,"63":12}},{"key":"fhorn","name":"French Horn (F Single)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]],"fing":{"64":0,"65":2,"67":0,"60":0,"62":2,"69":6,"59":4,"70":2,"58":2,"71":4,"72":0,"66":4,"74":0,"63":4}},{"key":"bbhorn","name":"French Horn (Bb Single)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]],"fing":{"64":4,"65":0,"67":2,"60":0,"62":6,"69":6,"59":4,"70":2,"58":2,"71":4,"72":0,"66":6,"74":6,"63":2}},{"key":"dhorn","name":"French Horn (Double)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]],"fing":{"64":0,"65":2,"67":0,"60":0,"62":2,"69":22,"59":4,"70":18,"58":2,"71":20,"72":16,"66":4,"74":22,"63":4}},{"key":"trombone","name":"Trombone","clef":"bass","family":"slide","units":[["D3","Eb3","F3"],["Bb2","C3"],["G3"],["A2"],["Ab3"],["Ab2"],["A3"],["Bb3"],["E3"],["F#3"],["C4"],["G2"]],"fing":{"50":16,"51":8,"53":2,"46":2,"48":64,"55":16,"45":4,"56":8,"44":8,"57":4,"58":2,"52":4,"54":32,"60":8,"43":16}},{"key":"euphonium","name":"Baritone / Euphonium T.C.","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]],"fing":{"64":6,"65":2,"67":0,"60":0,"62":10,"69":6,"59":4,"70":2,"58":2,"71":4,"72":0,"66":4,"74":2,"63":12}},{"key":"baritone","name":"Baritone / Euphonium B.C.","clef":"bass","family":"valves","units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["Db3"],["C4"]],"fing":{"50":6,"51":2,"53":0,"46":0,"48":10,"55":6,"45":4,"44":2,"56":2,"58":0,"52":4,"57":4,"49":12,"60":2}},{"key":"tuba","name":"Tuba","clef":"bass","family":"valves","units":[["D2","Eb2","F2"],["Bb1"],["C2"],["G2"],["A1"],["Ab2"],["Ab1"],["A2"],["Bb2"],["E2"],["F#2"],["C3"]],"fing":{"38":6,"39":2,"41":0,"34":0,"36":10,"43":6,"33":4,"44":2,"32":2,"45":4,"46":0,"40":4,"42":12,"48":2}},{"key":"electricbass","name":"Electric Bass","clef":"bass","family":"bass","units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["G2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["C4","Db3"]],"fing":{"50":3,"51":7,"53":15,"46":6,"48":14,"55":4,"45":2,"43":13,"44":17,"56":8,"58":16,"52":11,"57":12,"60":21,"49":18}},{"key":"bells","name":"Bells (xylophone)","clef":"treble","family":"bells","units":[["D4","Eb4","F4"],["Bb3","C4"],["G4"],["F3"],["G#4","Bb4","C5"],["D5","Eb5","F5"],["G5","Ab5"],["Ab3"],["A5","Bb5"],["E4","E5"],["F#4","F#5"],["A4"]],"fing":{"62":256,"63":512,"65":2048,"58":16,"60":64,"67":8192,"53":2147483648,"68":16384,"70":65536,"72":262144,"74":1048576,"75":2097152,"77":8388608,"79":33554432,"80":67108864,"56":4,"81":134217728,"82":268435456,"64":1024,"76":4194304,"66":4096,"78":16777216,"69":32768}},
 
@@ -2462,7 +2462,7 @@ CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
 const QTYPE = { read: 'read_notes', write: 'write_notes', play: 'play_notes', rhythm: 'read_rhythms', terms: 'terms_and_symbols' };
 const qtype = (t) => QTYPE[t] || t;
 const shownChapters = (levels) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || CHAPTERS.length)));
-// The theme (?theme=, the test page's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
+// The theme (?theme=, the local test build's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
 // (clay.js, clay-cast.js, clay-worlds.js, scene-clay.js). Dragon has five clay worlds; level n climbs world (n - 1) % 5 under
 // that world's name, and its finish keeps the light show of the Pixie chapter it stands in for (finale.js). Only the look
 // changes: the games, questions, scores and saved progress are the same in both.
@@ -5026,9 +5026,9 @@ function makeFinish(X) {
 // ================================================================ the course backend: questions in, answers and progress out
 // Set BACKEND in src/config.js to the API address in the backend guide (docs/backend.md), or to a local API for development.
 // Each chapter follows a level in the backend's course structure and plays the games for that level's question types
-// (stages.js). Questions always come from the backend. With a student (the test page sets window.BACKEND with the chosen test
+// (stages.js). Questions always come from the backend. With a student (the local test build sets window.BACKEND with the chosen test
 // student, src/dev-students.html) they are the student's, and every answer is saved. With none (the released game, or the
-// test page with no student chosen) they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
+// local test build with no student chosen) they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
 // backend's session for this browser (anonymous, below). If the
 // backend can't be reached, the title says so and there is no climb: the game never makes up its own questions. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
 //   LINK.api()            the backend's API address (BACKEND), as a promise
@@ -5115,7 +5115,8 @@ const LINK = (() => {
     const saved = climbs[CH.n];
     const resume = saved && saved.chapter === CH.n && Array.isArray(saved.results) && resumeAt(saved) >= 0 && saved.results.some((r) => r != null) ? saved : null;
     if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
-    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume };
+    // last: this chapter's saved climb even when it is finished, for its best result on each island (keepBest, realm-play.js)
+    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume, last: saved || null };
   }
 
   // No student: the backend keeps the climb in this browser's session (its TACHIKAWA_ANON cookie), keyed by course, frontend
@@ -5233,7 +5234,7 @@ const LINK = (() => {
   return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
-dispatchEvent(new Event('linkready'));   // the test page's student list waits for it (src/dev-students.html)
+dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)
 
 // ================================================================ stages: one per island, each with a permanent ID
 // An ID is chapter, game and round, for example ch3-write-notes-2. It does not depend on how many stages a climb has or on
@@ -5283,7 +5284,7 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 46; // shown top left; add one for every release to the public site
+  const VERSION = 47; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
@@ -6462,7 +6463,7 @@ function createGame(E) {
   function setSound(on) { soundOn = on; saved.sound = on; persist(); if (outGain) outGain.gain.value = on ? 1 : 0; }
 
   // ---------------------------------------------------------------- questions from the course backend (src/backend.js; the backend's guide is linked from docs/backend.md)
-  // With a student chosen on the test page, each climb asks the backend for its questions: for every game the course has at this
+  // With a student chosen in the local test build, each climb asks the backend for its questions: for every game the course has at this
   // level, one question per round. A question the game cannot show (an unknown term, a note with
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
@@ -6605,8 +6606,10 @@ function createGame(E) {
   }
   // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
   async function anonLookup() {
+    BK.best = new Array(NS).fill(null);
     const inst = st.inst, a = await LINK.anonymous(BK.noInst ? null : instIdOf(inst));
-    if (st.inst !== inst || G.mode !== 'title') return;
+    if (st.inst !== inst) return;
+    recallBest(a); if (G.mode !== 'title') return;
     const rs = a && a.resume; BK.resume = null; startAt = first;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) {
       BK.resume = rs; startAt = Math.max(0, resumeAt(rs));
@@ -6627,6 +6630,33 @@ function createGame(E) {
     if (!params.has('stage')) startAt = indices.find((j) => results[j] == null);
     LINK.tell(`Restored level ${CH.n}'s saved answers with a fresh set of questions.`);
   }
+  // The best result on each island over every climb: { c: its score, 0 to 1, ok: ever answered right }, or null if never
+  // answered. Climbing again never lowers it. It is saved with the climb, and the level's snapshot (report) is made from it,
+  // so the teacher console shows each island's best.
+  BK.best = new Array(NS).fill(null);
+  const better = (a, b) => (a && b ? { c: Math.max(a.c, b.c), ok: a.ok || b.ok } : a || b || null);
+  // the saved climb's bests, joined to any made since the page loaded
+  function recallBest(session) {
+    const was = new Array(NS).fill(null), c = session && session.last;
+    if (c && c.inst === st.inst.key && Array.isArray(c.ids) && c.ids.length === NS && c.ids.every((id, j) => id === STAGES[j].id)) {
+      for (let j = 0; j < NS; j++) {
+        const b = Array.isArray(c.best) ? c.best[j] : null, m = Array.isArray(c.marks) ? c.marks[j] : null, r = c.results[j];
+        if (b && b.c >= 0 && b.c <= 1) was[j] = { c: +b.c, ok: !!b.ok };
+        else if (r != null) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
+      }
+    } else if (!c) {
+      // a playthrough that kept only the level's outcomes (see restoreLevelSummary)
+      const p = session && session.playthrough, level = p && p.summary && (p.summary.levels || []).find((x) => x.level === CH.n);
+      const indices = STAGES.map((_, j) => j).filter((j) => asks(gameOf(j)));
+      if (level && Array.isArray(level.questions) && level.questions.length === indices.length) indices.forEach((j, i) => { const r = level.questions[i]; if (typeof r === 'boolean') was[j] = { c: r ? 1 : 0, ok: r }; });
+    }
+    BK.best = was.map((b, j) => better(b, BK.best[j]));
+  }
+  function keepBest(j) {
+    const m = st.stopMarks[j]; if (m && m.n) BK.best[j] = better(BK.best[j], { c: m.c / m.n, ok: !!st.stopRes[j] });
+  }
+  // the best results as tallies, one per game
+  const bestTallies = () => GAMES.map((_, g) => BK.best.reduce((t, b, j) => (b && gameOf(j) === g ? { c: t.c + b.c, n: t.n + 1 } : t), { c: 0, n: 0 }));
   const resumeComplete = (rs) => rs && STAGES.every((_, j) => {
     const g = gameOf(j), r = lapOf(j);
     return !asks(g) || (Array.isArray(rs.questions[g]) && shown(g, rs.questions[g][r]) != null);
@@ -6668,6 +6698,7 @@ function createGame(E) {
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
     window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
+    recallBest(s);
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
     if (!BK.resume) restoreLevelSummary(s);
@@ -6683,9 +6714,9 @@ function createGame(E) {
       const b = st.sub && st.sub.barOk; if (!b || b.length !== q.measures.length) return;
       answer = { activity: 'read_rhythms', meter: q.meter, measures: q.measures.map((x, i) => Object.assign({ measure_item_id: x.measure_item_id, correct: b[i] }, x.tied_to_next ? { tied_to_next: true } : {})) };
     } else answer = { item_id: q.item_id, outcome: ok ? 'correct' : 'wrong' };
-    const ours = STAGES.map((_, k) => k).filter((k) => st.bq[gameOf(k)][lapOf(k)]), questions = ours.map((k) => (st.stopRes[k] == null ? null : !!st.stopRes[k]));
-    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)), asked: ours, marks: st.stopMarks.map(({ c, n }) => ({ c, n })) },
-      { level: CH.n, complete: questions.every((r) => r != null), questions, percentage: finalPct() }, answer);
+    const ours = STAGES.map((_, k) => k).filter((k) => st.bq[gameOf(k)][lapOf(k)]), questions = ours.map((k) => (BK.best[k] ? BK.best[k].ok : null));
+    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)), asked: ours, marks: st.stopMarks.map(({ c, n }) => ({ c, n })), best: BK.best },
+      { level: CH.n, complete: questions.every((r) => r != null), questions, percentage: finalPct(bestTallies()) }, answer);
   }
 
   // ---------------------------------------------------------------- flow: title, flights, islands, the ending
@@ -6871,18 +6902,19 @@ function createGame(E) {
   // best results, per instrument and chapter (Chapter 1 keeps the key it has always used)
   const bestKey = () => (CH.n === 1 ? st.inst.key : `ch${CH.n}:${st.inst.key}`);
   const pctOf = (t) => (t.n ? Math.round(100 * t.c / t.n) : 0);
-  // Every island counts the same: one point, or for a rhythm the share of it tapped right, however many notes it has.
+  // An island scores one point, or for a rhythm the share of it tapped right, however many notes it has. Each game's islands
+  // make one percentage, and the climb's is the average of its games', so every game counts the same however many islands it has.
   // A revisit replaces its previous score only when the player actually answers again.
   const mark = (c) => { const t = st.tallies[gameOf(st.stop)], m = st.stopMarks[st.stop]; t.c += c - m.c; t.n += 1 - m.n; m.c = c; m.n = 1; };
-  const finalPct = () => { const c = st.tallies.reduce((a, t) => a + t.c, 0), n = st.tallies.reduce((a, t) => a + t.n, 0); return n ? Math.round(100 * c / n) : 0; };
+  const finalPct = (tallies = st.tallies) => { const on = tallies.filter((t) => t.n); return on.length ? Math.round(100 * on.reduce((a, t) => a + t.c / t.n, 0) / on.length) : 0; };
   // one exercise is done: light the island's crystal, then swoop on up the stair
   function saveBest() {
     const best = ((saved.bestPct = saved.bestPct || {})[bestKey()] = saved.bestPct[bestKey()] || []);
-    st.tallies.forEach((tl, i) => { if (tl.n) best[i] = Math.max(best[i] == null ? 0 : best[i], pctOf(tl)); }); persist();
+    bestTallies().forEach((tl, i) => { if (tl.n) best[i] = Math.max(best[i] == null ? 0 : best[i], pctOf(tl)); }); persist();
   }
   function finishStop() {
     const j = st.stop; if (st.sub && st.sub.kind === 'done') return;
-    report(j);
+    keepBest(j); report(j);
     G.doneAt[j] = G.t; snd.play('sparkle', { gain: 0.42 }); snd.play('bell', { gain: 0.24, f: ['Bb5', 'C6', 'D6', 'Eb6', 'F6', 'G6'][gameOf(j)] || 'C6' });
     st.sub = { kind: 'done' };
     at(1.4, () => leaveStop(j));
