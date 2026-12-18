@@ -60,7 +60,7 @@ window.THREE = THREE;
 const params = new URLSearchParams(location.search);
 // Settings for this frontend; rebuild index.html after changing them.
 const FRONTEND = 'adventures'; // Identifier used in backend requests.
-const BACKEND = 'http://192.168.1.230/tachikawa/ostest/backend/api/'; // Backend API base URL.
+const BACKEND = 'https://trainer-test.thetamusic.com/ssi/tachikawa/ostest/backend/api/'; // Backend API base URL.
 const DEFAULT_COURSE_ID = 1;
 
 // ================================================================ STAGE kit (unchanged)
@@ -6519,7 +6519,14 @@ function createGame(E) {
     if (rs) {
       // a saved climb, picked up where it stopped: its questions, and its answers so far
       place(rs.questions);
-      rs.results.forEach((r, j) => { if (r == null || j >= NS) return; st.stopRes[j] = r; const m = st.stopMarks[j], t = st.tallies[gameOf(j)]; m.c = r ? 1 : 0; m.n = 1; t.c += m.c; t.n++; st.reach = Math.max(st.reach, j); });
+      rs.results.forEach((r, j) => {
+        if (r == null || j >= NS) return;
+        st.stopRes[j] = r;
+        const m = st.stopMarks[j], t = st.tallies[gameOf(j)], saved = Array.isArray(rs.marks) && rs.marks[j];
+        if (saved && Number.isFinite(saved.c) && Number.isFinite(saved.n) && saved.n > 0 && saved.c >= 0 && saved.c <= saved.n) { m.c = saved.c; m.n = saved.n; }
+        else { m.c = r ? 1 : 0; m.n = 1; } // Older saved climbs contain only correct/incorrect results.
+        t.c += m.c; t.n += m.n; st.reach = Math.max(st.reach, j);
+      });
       LINK.tell('Picked up the saved climb where it stopped.');
     }
     const ok = fill(BK.qs);
@@ -6630,8 +6637,8 @@ function createGame(E) {
       answer = { activity: 'read_rhythms', meter: q.meter, measures: q.measures.map((x, i) => Object.assign({ measure_item_id: x.measure_item_id, correct: b[i] }, x.tied_to_next ? { tied_to_next: true } : {})) };
     } else answer = { item_id: q.item_id, outcome: ok ? 'correct' : 'wrong' };
     const ours = STAGES.map((_, k) => k).filter((k) => st.bq[gameOf(k)][lapOf(k)]), questions = ours.map((k) => (st.stopRes[k] == null ? null : !!st.stopRes[k]));
-    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)) },
-      { level: CH.n, complete: questions.every((r) => r != null), questions }, answer);
+    LINK.save({ chapter: CH.n, inst: st.inst.key, ids: STAGES.map((x) => x.id), questions: st.bq, results: st.stopRes.map((r) => (r == null ? null : !!r)), marks: st.stopMarks.map(({ c, n }) => ({ c, n })) },
+      { level: CH.n, complete: questions.every((r) => r != null), questions, percentage: finalPct() }, answer);
   }
 
   // ---------------------------------------------------------------- flow: title, flights, islands, the ending
