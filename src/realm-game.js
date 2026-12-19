@@ -14,7 +14,8 @@
     // (matched by the instrument's key in the backend's catalogue; without both lists nobody can say which instrument is which)
     const known = params.has('ch') && await Promise.race([LINK.instruments(), new Promise((r) => setTimeout(r, 10000))]);
     const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => LINK.instKey(i.id)), keep = INST.filter((i) => keys.includes(i.key));
-    if (keep.length) INST.splice(0, INST.length, ...keep);
+    if (COURSE_INFO && COURSE_INFO.requires_instrument != null && +COURSE_INFO.requires_instrument === 0) { /* The game keeps its internal music defaults; the course needs no instrument. */ }
+    else if (keep.length) INST.splice(0, INST.length, ...keep);
     else if (params.has('ch')) window.HOLD = known && COURSE_INFO ? [`${COURSE_INFO.name} offers no instrument this game has.`, ''] : ['The backend did not say which instruments this course has.', 'Reload the page to try again.'];
   }
   const GAMES = [

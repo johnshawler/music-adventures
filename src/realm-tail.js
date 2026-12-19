@@ -30,7 +30,7 @@ if (MAP) {
   none('Loading…');
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
   const map = showRealmMap(document.querySelector('.stage'), sel);
-  const ready = Promise.all([LINK.courseInfo(), LINK.instruments()]).then(([info]) => { const list = courseInsts(info); def = info && LINK.instKey(info.default_instrument_id); if (list.length) fill(list); else none('Unavailable'); if (info) map.setCourse({ name: info.name }); map.redraw(); });
+  const ready = Promise.all([LINK.courseInfo(), LINK.instruments()]).then(([info]) => { const list = courseInsts(info); def = info && LINK.instKey(info.default_instrument_id); if (info && info.requires_instrument != null && +info.requires_instrument === 0) none('Not needed'); else if (list.length) fill(list); else none('Unavailable'); if (info) map.setCourse({ name: info.name }); map.redraw(); });
   LINK.course().then((cs) => { if (cs) map.setCourse({ name: cs.course_name, levels: Array.isArray(cs.levels) ? cs.levels.length : 0 }); });
   // a test student (src/backend.js): their own instrument
   LINK.session().then((s) => {
@@ -44,6 +44,7 @@ if (!MAP) try {
   const GAME = window.GAME;
   INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
   sel.value = GAME.inst.key;
+  LINK.courseInfo().then((info) => { if (info && info.requires_instrument != null && +info.requires_instrument === 0) { sel.replaceChildren(new Option('Not needed', '')); sel.disabled = true; } });
   // chapters: picking one reloads the page on it (each chapter builds its own world)
   chSel.value = CH.n;
   sel.addEventListener('change', () => { GAME.setInstrument(sel.value); canvas.focus(); });

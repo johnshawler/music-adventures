@@ -5295,7 +5295,8 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
     // (matched by the instrument's key in the backend's catalogue; without both lists nobody can say which instrument is which)
     const known = params.has('ch') && await Promise.race([LINK.instruments(), new Promise((r) => setTimeout(r, 10000))]);
     const keys = ((COURSE_INFO && COURSE_INFO.instruments) || []).map((i) => LINK.instKey(i.id)), keep = INST.filter((i) => keys.includes(i.key));
-    if (keep.length) INST.splice(0, INST.length, ...keep);
+    if (COURSE_INFO && COURSE_INFO.requires_instrument != null && +COURSE_INFO.requires_instrument === 0) { /* The game keeps its internal music defaults; the course needs no instrument. */ }
+    else if (keep.length) INST.splice(0, INST.length, ...keep);
     else if (params.has('ch')) window.HOLD = known && COURSE_INFO ? [`${COURSE_INFO.name} offers no instrument this game has.`, ''] : ['The backend did not say which instruments this course has.', 'Reload the page to try again.'];
   }
   const GAMES = [
@@ -6601,7 +6602,7 @@ function createGame(E) {
   // the course's default instrument (the backend's default_instrument_id), or null; notes whether the course needs one at all
   async function courseDefault() {
     const info = await LINK.courseInfo().catch(() => null);
-    BK.noInst = !!info && !+info.requires_instrument;
+    BK.noInst = !!info && info.requires_instrument != null && +info.requires_instrument === 0;
     return (info && instFor(info.default_instrument_id)) || null;
   }
   // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
@@ -6675,15 +6676,15 @@ function createGame(E) {
       const types = await LINK.levelTypes().catch(() => null), want = window.BACKEND && window.BACKEND.student;
       if (STUCK) return;
       const own = want && (want.instrument_id != null ? instFor(want.instrument_id) : await courseDefault());
-      if (want && !own) { holdOn(...noInstFor(want)); return; }
+      if (want && !own && !BK.noInst) { holdOn(...noInstFor(want)); return; }
       if (own) { st.inst = own; window.STUDENT_INST = own.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: own.key })); if (G.mode === 'title') toTitle(); }
       if (!Array.isArray(types)) { holdOn(`The backend did not say what level ${CH.n} plays.`, 'Reload the page to try again.'); return; }
       // with no student: the instrument chosen in the menu (here or on the map), if the course has it; else the course's default
       if (!want) {
         const def = await courseDefault();
         const chosen = INST.find((i) => i.key === saved.inst);
-        if (!def && !chosen) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
-        if (!chosen && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
+        if (!def && !chosen && !BK.noInst) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
+        if (!chosen && def && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
       BK.on = true; BK.anon = true; BK.types = types;
       if (!want) await anonLookup();
@@ -6693,17 +6694,18 @@ function createGame(E) {
     }
     // the student's instrument, or with none the course's default
     if (STUCK) return;
-    const inst = s.student.instrument_id == null ? await courseDefault() : instFor(s.student.instrument_id);
+    const selected = s.student.instrument_id == null ? await courseDefault() : instFor(s.student.instrument_id);
+    const inst = selected || (BK.noInst ? st.inst : null);
     if (!inst) { holdOn(...noInstFor(s.student)); return; }
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
-    window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
+    if (!BK.noInst) { window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key })); }
     recallBest(s);
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
     if (!BK.resume) restoreLevelSummary(s);
     prepareQuestions();   // a complete saved set needs no new questions
-    LINK.tell(`${s.student.name}: ${s.course.course_name}, ${inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
+    LINK.tell(`${s.student.name}: ${s.course.course_name}${BK.noInst ? '' : ', ' + inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
   });
   // one answer to a backend question: saved with the climb so far and the level's snapshot
   function report(j) {
@@ -8119,7 +8121,7 @@ if (MAP) {
   none('Loading…');
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
   const map = showRealmMap(document.querySelector('.stage'), sel);
-  const ready = Promise.all([LINK.courseInfo(), LINK.instruments()]).then(([info]) => { const list = courseInsts(info); def = info && LINK.instKey(info.default_instrument_id); if (list.length) fill(list); else none('Unavailable'); if (info) map.setCourse({ name: info.name }); map.redraw(); });
+  const ready = Promise.all([LINK.courseInfo(), LINK.instruments()]).then(([info]) => { const list = courseInsts(info); def = info && LINK.instKey(info.default_instrument_id); if (info && info.requires_instrument != null && +info.requires_instrument === 0) none('Not needed'); else if (list.length) fill(list); else none('Unavailable'); if (info) map.setCourse({ name: info.name }); map.redraw(); });
   LINK.course().then((cs) => { if (cs) map.setCourse({ name: cs.course_name, levels: Array.isArray(cs.levels) ? cs.levels.length : 0 }); });
   // a test student (src/backend.js): their own instrument
   LINK.session().then((s) => {
@@ -8133,6 +8135,7 @@ if (!MAP) try {
   const GAME = window.GAME;
   INST.forEach((i) => { const o = document.createElement('option'); o.value = i.key; o.textContent = i.name; sel.append(o); });
   sel.value = GAME.inst.key;
+  LINK.courseInfo().then((info) => { if (info && info.requires_instrument != null && +info.requires_instrument === 0) { sel.replaceChildren(new Option('Not needed', '')); sel.disabled = true; } });
   // chapters: picking one reloads the page on it (each chapter builds its own world)
   chSel.value = CH.n;
   sel.addEventListener('change', () => { GAME.setInstrument(sel.value); canvas.focus(); });

@@ -253,7 +253,7 @@ function createGame(E) {
   // the course's default instrument (the backend's default_instrument_id), or null; notes whether the course needs one at all
   async function courseDefault() {
     const info = await LINK.courseInfo().catch(() => null);
-    BK.noInst = !!info && !+info.requires_instrument;
+    BK.noInst = !!info && info.requires_instrument != null && +info.requires_instrument === 0;
     return (info && instFor(info.default_instrument_id)) || null;
   }
   // no student: the climb saved in this browser's backend session for this course and instrument, if any (LINK.anonymous)
@@ -327,15 +327,15 @@ function createGame(E) {
       const types = await LINK.levelTypes().catch(() => null), want = window.BACKEND && window.BACKEND.student;
       if (STUCK) return;
       const own = want && (want.instrument_id != null ? instFor(want.instrument_id) : await courseDefault());
-      if (want && !own) { holdOn(...noInstFor(want)); return; }
+      if (want && !own && !BK.noInst) { holdOn(...noInstFor(want)); return; }
       if (own) { st.inst = own; window.STUDENT_INST = own.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: own.key })); if (G.mode === 'title') toTitle(); }
       if (!Array.isArray(types)) { holdOn(`The backend did not say what level ${CH.n} plays.`, 'Reload the page to try again.'); return; }
       // with no student: the instrument chosen in the menu (here or on the map), if the course has it; else the course's default
       if (!want) {
         const def = await courseDefault();
         const chosen = INST.find((i) => i.key === saved.inst);
-        if (!def && !chosen) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
-        if (!chosen && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
+        if (!def && !chosen && !BK.noInst) { holdOn('The course names no default instrument.', 'Choose one in the menu.'); BK.on = BK.anon = true; BK.types = types; return; }
+        if (!chosen && def && def !== st.inst) { st.inst = def; dispatchEvent(new CustomEvent('instrumentset', { detail: def.key })); if (G.mode === 'title') toTitle(); }
       }
       BK.on = true; BK.anon = true; BK.types = types;
       if (!want) await anonLookup();
@@ -345,17 +345,18 @@ function createGame(E) {
     }
     // the student's instrument, or with none the course's default
     if (STUCK) return;
-    const inst = s.student.instrument_id == null ? await courseDefault() : instFor(s.student.instrument_id);
+    const selected = s.student.instrument_id == null ? await courseDefault() : instFor(s.student.instrument_id);
+    const inst = selected || (BK.noInst ? st.inst : null);
     if (!inst) { holdOn(...noInstFor(s.student)); return; }
     BK.on = true; BK.types = s.types;
     if (st.inst !== inst) { st.inst = inst; if (G.mode === 'title') toTitle(); }
-    window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key }));
+    if (!BK.noInst) { window.STUDENT_INST = inst.key; dispatchEvent(new CustomEvent('studentinstrument', { detail: inst.key })); }
     recallBest(s);
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
     if (!BK.resume) restoreLevelSummary(s);
     prepareQuestions();   // a complete saved set needs no new questions
-    LINK.tell(`${s.student.name}: ${s.course.course_name}, ${inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
+    LINK.tell(`${s.student.name}: ${s.course.course_name}${BK.noInst ? '' : ', ' + inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
   });
   // one answer to a backend question: saved with the climb so far and the level's snapshot
   function report(j) {
