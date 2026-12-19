@@ -1,7 +1,7 @@
 // ================================================================ the Fingering Trainer's instruments
-// Each chart is a picture of the instrument itself, in relief on the stone: its body in metal or wood, with a gem set in every key,
-// valve, slide position or spot the player touches. CHARTS[family] gives { plate: [w, h], gems, art, heads, ... }: a gem's x, y is
-// the middle of its key and lx, ly the middle of its label (both from the plate's centre), z its height on the body, and dn how it
+// Each chart is a picture of the instrument itself, resting straight on the stone beside the staff, with nothing behind it: its body in metal or wood, with a gem set in every key,
+// valve, slide position or spot the player touches. CHARTS[family] gives { gems, art, heads, ... }: a gem's x, y is
+// the middle of its key and lx, ly the middle of its label (both from the chart's centre; it has 1.66 by 1.84 of room), z its height on the body, and dn how it
 // moves when pressed. art(b) draws the parts that do not move, with b's shapes (below). Which gems a note needs is in realm-play.js.
 function makeCharts(THREE) {
   const mat = (color, metal, rough) => new THREE.MeshStandardMaterial({ color, metalness: CLAYED ? 0 : metal, roughness: CLAYED ? 0.62 : rough });
@@ -57,6 +57,7 @@ function makeCharts(THREE) {
       const gems = [...stack([12, 11, 10, 9, 8, 7], COL), side(13, -0.48, 0.68, 'Thumb', -0.55, 0.5), side(1, 0.4, 0.04, 'G♯', 0.62, 0.04), side(6, 0.38, -0.78, 'E♭', 0.6, -0.78)];
       return { multi: true, gems, art: (b) => {
         b.turned('silver', [[0.1, -0.92], [0.115, -0.91], [0.115, 0.91], [0.1, 0.92]]);
+        b.collar('bright', 0, 0.9, 0.125, 0.04); b.collar('bright', 0, -0.905, 0.125, 0.03);   // the crown and the foot's rim
         for (const y of [0.8, -0.54]) b.collar('bright', 0, y, 0.135, 0.07);              // the joints: head, body and foot
         b.rod('silver', 0.145, 0.74, 0.145, -0.5, 0.017, 0.075); b.rod('silver', 0.145, -0.58, 0.145, -0.88, 0.017, 0.075);   // the key rods and their posts
         for (const y of [0.74, 0.245, -0.02, -0.285, -0.5, -0.58, -0.88]) b.disc('bright', 0.145, y, 0.028, 0.085, 0.03, 10);
@@ -71,7 +72,7 @@ function makeCharts(THREE) {
       return { multi: true, gems, art: (b) => {
         b.turned('ebony', [[0.2, -0.92], [0.235, -0.915], [0.21, -0.88], [0.165, -0.82], [0.14, -0.75], [0.13, -0.6], [0.13, 0.91], [0.11, 0.92]]);
         b.collar('silver', 0, -0.905, 0.24, 0.03); b.collar('silver', 0, -0.79, 0.16, 0.045);                // the bell's rim and the joints' rings
-        for (const y of [0.745, -0.045, 0.005]) b.collar('silver', 0, y, 0.142, 0.035);
+        for (const y of [0.9, 0.745, -0.045, 0.005]) b.collar('silver', 0, y, 0.142, 0.035);
         COL.forEach((y) => { b.disc('hollow', 0, y, 0.115, 0.1, 0.03, 24); b.ring('silver', 0, y, 0.13, 0.017, 0.108); });   // ringed tone holes
         b.rod('silver', 0.155, 0.7, 0.155, 0.06, 0.016, 0.075); b.rod('silver', 0.155, -0.08, 0.155, -0.7, 0.016, 0.075);
         for (const y of [0.7, 0.245, 0.06, -0.08, -0.285, -0.7]) b.disc('silver', 0.155, y, 0.026, 0.08, 0.03, 10);
@@ -100,10 +101,10 @@ function makeCharts(THREE) {
     // ---- brass: pistons (a gem on each button; it goes down when pressed), the horns' rotary levers, the trombone's slide
     pistons: () => {
       const xs = [-0.42, 0, 0.42], DN = [0, -0.16, 0];
-      return { multi: true, note: 'No gems lit means open.', gems: xs.map((x, k) => ({ bit: k + 1, x, y: 0.6, r: 0.17, z: 0.11, hit: [0.41, 0.6], label: String(k + 1), lx: x, ly: -0.16, lh: 0.2, ink: true, lz: 0.15, dn: DN, stem: 0.42 })), art: (b) => {
+      return { multi: true, note: 'No gems lit means open.', gems: xs.map((x, k) => ({ bit: k + 1, x, y: 0.6, r: 0.17, z: 0.11, hit: [0.41, 0.6], label: String(k + 1), lx: x, ly: -0.16, lh: 0.2, lz: 0.15, dn: DN, stem: 0.42 })), art: (b) => {
         // the tubing behind: the leadpipe round the tuning slide, and the valve slides between the casings
-        b.tube('brass', [[0.82, 0.02], [0.3, 0.02], [-0.5, 0.02], [-0.68, 0.0], [-0.76, -0.14], [-0.76, -0.34], [-0.68, -0.48], [-0.5, -0.5], [0.3, -0.5], [0.82, -0.5]], 0.055, 0.04, 80);
-        b.rod('bright', -0.6, 0.02, -0.6, -0.5, 0.022, 0.05); b.rod('bright', 0.68, 0.02, 0.68, -0.5, 0.022, 0.05);
+        b.tube('brass', [[0, 0.02], [-0.5, 0.02], [-0.67, -0.02], [-0.75, -0.14], [-0.75, -0.34], [-0.67, -0.46], [-0.5, -0.5], [0, -0.5], [0.5, -0.5], [0.67, -0.46], [0.75, -0.34], [0.75, -0.14], [0.67, -0.02], [0.5, 0.02], [0, 0.02]], 0.055, 0.04, 110);
+        b.rod('bright', -0.6, 0.02, -0.6, -0.5, 0.022, 0.05); b.rod('bright', 0.6, 0.02, 0.6, -0.5, 0.022, 0.05);
         xs.forEach((x) => {
           b.turned('brass', [[0.15, -0.66], [0.15, 0.2]], x, 0.06);
           b.turned('bright', [[0.04, -0.8], [0.05, -0.76], [0.12, -0.73], [0.168, -0.71], [0.168, -0.62], [0.15, -0.61]], x, 0.06);   // the bottom cap
@@ -113,11 +114,11 @@ function makeCharts(THREE) {
       } };
     },
     rotary: (trigger) => {
-      const xs = trigger ? [-0.14, 0.24, 0.62] : [-0.4, 0, 0.4], DN = [0, -0.03, -0.03];
+      const xs = trigger ? [-0.18, 0.19, 0.56] : [-0.4, 0, 0.4], DN = [0, -0.03, -0.03];
       const gems = [...(trigger ? [{ bit: 4, x: -0.6, y: 0.02, r: 0.15, z: 0.1, label: 'Trigger', lx: -0.56, ly: 0.25, dn: [0.04, 0, -0.02] }] : []), ...xs.map((x, k) => ({ bit: k + 1, x, y: 0.56, r: 0.16, z: 0.11, hit: [0.37, 0.5], label: String(k + 1), lx: x, ly: 0.28, lh: 0.14, dn: DN }))];
       return { multi: true, note: 'No gems lit means open.', gems, art: (b) => {
         // the coil behind, the lever bar, and a round rotor under each lever
-        b.tube('brass', [[0.8, -0.16], [0.4, -0.16], [-0.3, -0.16], [-0.62, -0.28], [-0.7, -0.5], [-0.56, -0.7], [-0.3, -0.76], [0.4, -0.76], [0.8, -0.76]], 0.05, 0.035, 80);
+        b.tube('brass', [[0.05, -0.16], [-0.35, -0.16], [-0.62, -0.26], [-0.72, -0.46], [-0.62, -0.66], [-0.35, -0.76], [0.05, -0.76], [0.42, -0.76], [0.66, -0.66], [0.74, -0.46], [0.66, -0.26], [0.42, -0.16], [0.05, -0.16]], 0.05, 0.035, 110);
         b.rod('bright', xs[0] - 0.2, 0.1, xs[2] + 0.18, 0.1, 0.03, 0.075);
         xs.forEach((x) => {
           const w = 0.075; b.board('bright', [[x - w * 0.55, -0.02], [x + w * 0.55, -0.02], [x + w * 0.55, 0.14], [x + 0.06, 0.2], [x + 0.06, 0.2], [x + 0.17, 0.42], [x + 0.17, 0.66], [x + 0.1, 0.75], [x - 0.1, 0.75], [x - 0.17, 0.66], [x - 0.17, 0.42], [x - 0.06, 0.2], [x - w * 0.55, 0.14]], 0.02, 0.045);
@@ -153,16 +154,16 @@ function makeCharts(THREE) {
         } };
     },
 
-    // ---- bells: metal bars on two rails, shorter as they rise, the black-key bars in their own row above
-    bells: (lo, hi) => {
-      const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'], gems = []; let n = 0;
-      for (let m = lo; m <= hi; m++) { const sharp = [1, 3, 6, 8, 10].includes(m % 12); if (!sharp) n++; gems.push({ val: m, sharp, x: sharp ? n + 0.5 : n, y: sharp ? 0.36 : -0.21, r: 0.095, z: 0.11, label: sharp ? '' : names[m % 12], ly: -0.61 }); }
-      const w = n + 1, W = w * 0.27, len = (g) => (g.sharp ? 0.52 : 0.64) - 0.16 * (g.x / W + 0.5);
-      gems.forEach((g) => { g.x = (g.x - w / 2) * 0.27; g.lx = g.x; g.hit = [0.26, 0.5]; });
-      return { multi: false, wide: true, plate: [W + 0.2, 1.5], gems, art: (b) => {
-        const a = -W / 2 + 0.02, z = W / 2 - 0.02, rail = (y0, y1) => b.board('rosewood', [[a, y0 - 0.03], [z, y1 - 0.03], [z, y1 + 0.03], [a, y0 + 0.03]], 0.02, 0.025);
-        rail(-0.41, -0.33); rail(-0.01, -0.09); rail(0.21, 0.26); rail(0.51, 0.46);
-        gems.forEach((g) => { const h = len(g), bw = g.sharp ? 0.2 : 0.235; b.board('silver', [[g.x - bw / 2, g.y - h / 2], [g.x + bw / 2, g.y - h / 2], [g.x + bw / 2, g.y + h / 2], [g.x - bw / 2, g.y + h / 2]], 0.022, 0.058); for (const s of [-1, 1]) b.disc('brass', g.x, g.y + s * h * 0.36, 0.026, 0.1, 0.02, 8); });
+    // ---- bells: one octave from C (midi number lo) of metal bars on rails, shorter as they rise, the black-key bars in a row above
+    bells: (lo) => {
+      const NAMES = ['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'], STEP = 0.215; let n = -1;
+      const gems = NAMES.map((name, k) => { const sharp = !name; if (!sharp) n++; const x = (n - 3 + (sharp ? 0.5 : 0)) * STEP;
+        return { val: lo + k, sharp, x, y: sharp ? 0.44 : -0.26, r: 0.08, z: 0.11, hit: [STEP * 0.97, 0.66], label: name, lx: x, ly: -0.76, lh: 0.14 }; });
+      const len = (g) => (g.sharp ? 0.6 : 0.74) - 0.1 * (g.x / STEP + 3) / 6;
+      return { multi: false, gems, art: (b) => {
+        const e = 3.5 * STEP, rail = (y0, y1) => b.board('rosewood', [[-e, y0 - 0.03], [e, y1 - 0.03], [e, y1 + 0.03], [-e, y0 + 0.03]], 0.02, 0.025);
+        rail(-0.51, -0.46); rail(-0.01, -0.06); rail(0.24, 0.27); rail(0.64, 0.61);
+        gems.forEach((g) => { const h = len(g), bw = g.sharp ? 0.16 : 0.187; b.board('silver', [[g.x - bw / 2, g.y - h / 2], [g.x + bw / 2, g.y - h / 2], [g.x + bw / 2, g.y + h / 2], [g.x - bw / 2, g.y + h / 2]], 0.022, 0.058); for (const t of [-1, 1]) b.disc('brass', g.x, g.y + t * h * 0.34, 0.024, 0.1, 0.02, 10); });
       } };
     },
 
