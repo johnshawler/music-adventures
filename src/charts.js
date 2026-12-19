@@ -56,7 +56,7 @@ function makeCharts(THREE) {
   return {
     MATS, builder, up,
     flute: (needs) => {
-      const gems = [...stack([12, 11, 10, 9, 8, 7], COL), ...met(needs, [side(13, -0.48, 0.68, 'Thumb', -0.55, 0.5, -0.06, 0.5), side(1, 0.4, 0.04, 'G♯', 0.62, 0.04, 0.1, 0.04), side(6, 0.38, -0.78, 'E♭', 0.6, -0.78, 0.1, -0.72)])];
+      const gems = [...stack([12, 11, 10, 9, 8, 7], COL), ...met(needs, [side(13, -0.48, 0.495, 'Thumb', -0.55, 0.32, -0.06, 0.495), side(1, 0.4, 0.04, 'G♯', 0.62, 0.04, 0.1, 0.04), side(6, 0.38, -0.78, 'E♭', 0.6, -0.78, 0.1, -0.72)])];
       return { multi: true, gems, art: (b) => {
         b.turned('silver', [[0.1, -0.92], [0.115, -0.91], [0.115, 0.91], [0.1, 0.92]]);
         b.collar('bright', 0, 0.9, 0.125, 0.04); b.collar('bright', 0, -0.905, 0.125, 0.03);   // the crown and the foot's rim
@@ -69,8 +69,8 @@ function makeCharts(THREE) {
       } };
     },
     clarinet: (needs) => {
-      const gems = [...stack([4, 6, 7, 13, 17, 18], COL), ...met(needs, [side(3, -0.48, 0.83, 'Reg', -0.7, 0.83, -0.08, 0.76), side(5, -0.48, 0.6, 'Thumb', -0.55, 0.43, -0.1, 0.5), side(1, 0.36, 0.83, 'A', 0.54, 0.83, 0.1, 0.78), side(2, 0.36, 0.56, 'G♯', 0.58, 0.56, 0.13, 0.5),
-        side(15, -0.5, -0.1, 'L pinky', -0.57, -0.285, -0.12, -0.1), side(22, 0.4, -0.54, 'R pinky', 0.54, -0.72, 0.13, -0.54)])];
+      const gems = [...stack([4, 6, 7, 13, 17, 18], COL), ...met(needs, [side(3, -0.48, 0.83, 'Reg', -0.7, 0.83, -0.08, 0.76), side(5, -0.48, 0.495, 'Thumb', -0.55, 0.32, -0.1, 0.495), side(1, 0.36, 0.83, 'A', 0.54, 0.83, 0.1, 0.78), side(2, 0.36, 0.56, 'G♯', 0.58, 0.56, 0.13, 0.5),
+        side(15, -0.5, -0.02, 'L pinky', -0.57, -0.205, -0.12, -0.02), side(22, 0.4, -0.54, 'R pinky', 0.54, -0.72, 0.13, -0.54)])];
       return { multi: true, gems, art: (b) => {
         b.turned('ebony', [[0.2, -0.92], [0.235, -0.915], [0.21, -0.88], [0.165, -0.82], [0.14, -0.75], [0.13, -0.6], [0.13, 0.91], [0.11, 0.92]]);
         b.collar('silver', 0, -0.905, 0.24, 0.03); b.collar('silver', 0, -0.79, 0.16, 0.045);                // the bell's rim and the joints' rings
@@ -83,7 +83,7 @@ function makeCharts(THREE) {
     },
     sax: (needs) => {
       const X = -0.1, ys = [0.72, 0.475, 0.23, -0.05, -0.295, -0.54];
-      const gems = [...stack([21, 20, 19, 18, 17, 16], ys, X), ...met(needs, [side(3, -0.6, 0.78, 'Octave', -0.58, 0.6, X - 0.06, 0.78), side(12, -0.34, -0.77, 'Low C', -0.62, -0.77, X - 0.02, -0.7), side(4, 0.2, 0.74, 'Palm D', 0.54, 0.74, X + 0.05, 0.74)])];
+      const gems = [...stack([21, 20, 19, 18, 17, 16], ys, X), ...met(needs, [side(3, -0.6, 0.5975, 'Octave', -0.6, 0.365, X - 0.06, 0.5975), side(12, -0.34, -0.77, 'Low C', -0.62, -0.77, X - 0.02, -0.7), side(4, 0.2, 0.74, 'Palm D', 0.54, 0.74, X + 0.05, 0.74)])];
       return { multi: true, gems, art: (b) => {
         // the body, the bow under it, and the bell turned up beside it
         b.turned('brass', [[0.12, -0.56], [0.118, -0.3], [0.095, 0.9], [0.08, 0.92]], X);
