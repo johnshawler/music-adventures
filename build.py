@@ -12,7 +12,7 @@ units = s('units-data.json').strip()[:-1].rstrip() + ',\n' + s('strings-data.jso
 chapters = s('chapters.js').replace('/*UNITS_DATA*/[]', units)
 # the Dragon theme's clay look (src/chapters.js): 3D letters, the clay material, the dragon and the five clay worlds
 clay = ''.join(s(n) + '\n' for n in ['text3d.js', 'clay.js', 'clay-cast.js', 'clay-worlds.js'])
-page = head + s('realm-head.html') + s('config.js') + '\n' + s('kits.js') + clay + chapters + '\n' + ''.join(s(f) + '\n' for f in sorted(os.listdir(os.path.join(d, 'src'))) if f.startswith('scene-') and f.endswith('.js')) + s('finale.js') + '\n' + s('backend.js') + '\n' + s('stages.js') + '\n' + s('realm-game.js') + '\n' + s('realm-play.js') + '\n' + s('realm-map.js') + '\n' + s('realm-tail.js') + '\n</body>\n</html>\n'
+page = head + s('realm-head.html') + s('config.js') + '\n' + s('kits.js') + clay + chapters + '\n' + ''.join(s(f) + '\n' for f in sorted(os.listdir(os.path.join(d, 'src'))) if f.startswith('scene-') and f.endswith('.js')) + s('finale.js') + '\n' + s('backend.js') + '\n' + s('stages.js') + '\n' + s('charts.js') + '\n' + s('realm-game.js') + '\n' + s('realm-play.js') + '\n' + s('realm-map.js') + '\n' + s('realm-tail.js') + '\n</body>\n</html>\n'
 if sys.argv[1:] == ['test']:
     # for checking a change on this computer before a release (it is never published): the same game plus the development
     # controls (src/dev-students.html), with its own saved progress

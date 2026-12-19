@@ -45,6 +45,7 @@ Play it at https://johnshawler.com/adventures/ or https://johnshawler.github.io/
   - `kits.js`: the stage (rendering) and sound kits from the original animation
   - `realm-game.js`: the world (the island stair, the mountain), the game props, wisp, camera and ending
   - `finale.js`: the twelve chapter finishes, one per chapter, played when a climb ends
+  - `charts.js`: the Fingering Trainer's instruments: each one's drawing, and where its keys, valves or finger spots are
   - `realm-play.js`: the game rules, input and painted HUD
   - `realm-tail.js`: the render loop and controls
   - `level1-data.json`: each instrument's Level 1 notes and fingerings
