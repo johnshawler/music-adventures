@@ -829,8 +829,8 @@ function createGame(E) {
   // ---------------------------------------------------------------- 2. Fingering Trainer
   // the instruments themselves are drawn in charts.js; bit is a key's place in the course data's fingering, val a whole answer
   const CHARTS = makeCharts(THREE);
-  // a woodwind's side key appears in the first level with a note that uses it, and stays for every level after (st.inst.notes has
-  // this level's notes and all the earlier ones; a question's own note always counts too)
+  // whether a woodwind's key is used by a note met so far, which decides the side keys drawn (charts.js): st.inst.notes has this
+  // level's notes and all the earlier ones, so keys once drawn stay for every level after; a question's own note always counts too
   const needsKey = (bit) => pool().concat(st.seqs.finger).some((n) => n && (st.inst.fing[n.midi] >>> bit) & 1);
   const LAYOUTS = {
     sax: () => CHARTS.sax(needsKey), clarinet: () => CHARTS.clarinet(needsKey), flute: () => CHARTS.flute(needsKey), slide: CHARTS.slide, bass: CHARTS.bass,

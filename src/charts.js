@@ -36,9 +36,11 @@ function makeCharts(THREE) {
   // ---- woodwinds: the body upright, the six finger keys down its front, the thumb and little-finger keys beside it
   const COL = [0.62, 0.37, 0.12, -0.16, -0.41, -0.66], FINGERS = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], PRESS = [0, 0, -0.022];
   const stack = (bits, ys, x = 0) => bits.map((bit, k) => ({ bit, x, y: ys[k], r: 0.12, z: 0.125, hit: [0.36, 0.245], label: FINGERS[k], lx: x - 0.25, ly: ys[k], dn: PRESS }));
-  // a side key, with where its arm meets the body. needs(bit) says whether the player has met a note that uses it; until then it is not drawn at all
+  // a side key, with where its arm meets the body. needs(bit) says whether the player has met a note that uses it. A left thumb key (the
+  // flute's and clarinet's Thumb, the saxophones' Octave) is drawn from the first note that uses it; the others are drawn all together
+  // from the first note that uses any one of them, so the student has to choose the right one
   const side = (bit, x, y, label, lx, ly, ax, ay) => ({ bit, x, y, r: 0.095, z: 0.095, label, lx, ly, dn: PRESS, arm: [ax, ay] });
-  const met = (needs, sides) => sides.filter((g) => needs(g.bit));
+  const THUMB = ['Thumb', 'Octave'], met = (needs, sides) => { const all = sides.some((g) => !THUMB.includes(g.label) && needs(g.bit)); return sides.filter((g) => all || needs(g.bit)); };
   // the arms from the side keys to the body, and the cups the keys sit in
   const arms = (b, m, gems) => gems.forEach((g) => { if (!g.arm) return; b.rod(m, g.x, g.y, g.arm[0], g.arm[1], 0.02, 0.06); b.disc(m, g.x, g.y, g.r * 1.12, 0.062, 0.03); });
 
