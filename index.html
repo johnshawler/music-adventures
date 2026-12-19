@@ -5151,7 +5151,7 @@ const LINK = (() => {
   // this game's own course, for a page without a student: GET playthrough.php?course_id= answers with its structure alone
   let structP = null;
   function structure() {
-    return structP || (structP = call('playthrough.php?' + new URLSearchParams(Object.assign({ course_id: COURSE }, dummy() ? { student_id: dummy().id } : {})))
+    return structP || (structP = call('playthrough.php?' + new URLSearchParams(Object.assign({ course_id: COURSE }, dummy() ? { student_id: dummy().id } : {})), null, true)
       .then((d) => d.course_structure || null)
       .catch((err) => { console.error('Backend course structure:', err); return null; }));
   }
@@ -5162,7 +5162,7 @@ const LINK = (() => {
     if (!courseInfoCache.has(id)) {
       const args = new URLSearchParams({ course_id: id });
       if (dummy()) args.set('user_id', dummy().id);
-      courseInfoCache.set(id, call('courses.php?' + args).catch((err) => { console.error('Backend course lookup:', err); return null; }));
+      courseInfoCache.set(id, call('courses.php?' + args, null, true).catch((err) => { console.error('Backend course lookup:', err); return null; }));
     }
     return courseInfoCache.get(id);
   }
@@ -5184,7 +5184,7 @@ const LINK = (() => {
     // (mode 'level': the questions for this chapter's level; the backend also has an 'adaptive' mode)
     const id = ctx && !anon ? ctx.instrument_id : instId;   // (an anonymous ctx may still be the last instrument's)
     const body = Object.assign(ctx ? { student_id: ctx.student_id, course_id: ctx.course_id } : { course_id: COURSE }, { mode: 'level', level: CH.n, counts }, id ? { instrument_id: id } : {});
-    const data = await call('questions.php', body);
+    const data = await call('questions.php', body, true);
     if (!Array.isArray(data.questions)) throw new Error('The backend sent no questions.');
     const qs = data.questions.map((q) => (q && q.activity ? Object.assign(q, { activity: qtype(q.activity) }) : q));
     qs.instrument = data.effective_instrument_id ?? null;   // the instrument the backend chose them for (null for a course that needs none)
