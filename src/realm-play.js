@@ -829,8 +829,11 @@ function createGame(E) {
   // ---------------------------------------------------------------- 2. Fingering Trainer
   // the instruments themselves are drawn in charts.js; bit is a key's place in the course data's fingering, val a whole answer
   const CHARTS = makeCharts(THREE);
+  // a woodwind's side key appears in the first level with a note that uses it, and stays for every level after (st.inst.notes has
+  // this level's notes and all the earlier ones; a question's own note always counts too)
+  const needsKey = (bit) => pool().concat(st.seqs.finger).some((n) => n && (st.inst.fing[n.midi] >>> bit) & 1);
   const LAYOUTS = {
-    sax: CHARTS.sax, clarinet: CHARTS.clarinet, flute: CHARTS.flute, slide: CHARTS.slide, bass: CHARTS.bass,
+    sax: () => CHARTS.sax(needsKey), clarinet: () => CHARTS.clarinet(needsKey), flute: () => CHARTS.flute(needsKey), slide: CHARTS.slide, bass: CHARTS.bass,
     valves: () => (/horn$/.test(st.inst.key) ? CHARTS.rotary(st.inst.key === 'dhorn') : CHARTS.pistons()),
     bells: () => CHARTS.bells(R2.octave),
     strings: () => CHARTS.board(openOf().map(pretty), spotsOf()),
@@ -867,7 +870,7 @@ function createGame(E) {
     text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
     const L = LAYOUTS[st.inst.family](); R2.layout = L;
     const kg = group(R2.keysG, 1.53, 0, 0);
-    art(st.inst.key, L.art).forEach(([g, m]) => add(kg, g, m));   // straight on the stone, with its own shadow
+    art([st.inst.key, ...L.gems.filter((g) => g.arm).map((g) => g.bit)].join(' '), L.art).forEach(([g, m]) => add(kg, g, m));   // straight on the stone, with its own shadow
     (L.heads || []).forEach(([s, x]) => text(kg, s, x, 0.8, 0.06, { height: 0.13, face: CINZEL, color: C.ink }));
     // the trombone's slide: its handle goes to the position touched
     R2.side = { kg, x: 0.83 };

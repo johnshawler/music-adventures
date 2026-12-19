@@ -36,9 +36,11 @@ function makeCharts(THREE) {
   // ---- woodwinds: the body upright, the six finger keys down its front, the thumb and little-finger keys beside it
   const COL = [0.62, 0.37, 0.12, -0.16, -0.41, -0.66], FINGERS = ['L1', 'L2', 'L3', 'R1', 'R2', 'R3'], PRESS = [0, 0, -0.022];
   const stack = (bits, ys, x = 0) => bits.map((bit, k) => ({ bit, x, y: ys[k], r: 0.12, z: 0.125, hit: [0.36, 0.245], label: FINGERS[k], lx: x - 0.25, ly: ys[k], dn: PRESS }));
-  const side = (bit, x, y, label, lx, ly) => ({ bit, x, y, r: 0.095, z: 0.095, label, lx, ly, dn: PRESS });
-  // the arm from a side key to the body, and the cup the key sits in
-  const arm = (b, m, g, x, y) => { b.rod(m, g.x, g.y, x, y, 0.02, 0.06); b.disc(m, g.x, g.y, g.r * 1.12, 0.062, 0.03); };
+  // a side key, with where its arm meets the body. needs(bit) says whether the player has met a note that uses it; until then it is not drawn at all
+  const side = (bit, x, y, label, lx, ly, ax, ay) => ({ bit, x, y, r: 0.095, z: 0.095, label, lx, ly, dn: PRESS, arm: [ax, ay] });
+  const met = (needs, sides) => sides.filter((g) => needs(g.bit));
+  // the arms from the side keys to the body, and the cups the keys sit in
+  const arms = (b, m, gems) => gems.forEach((g) => { if (!g.arm) return; b.rod(m, g.x, g.y, g.arm[0], g.arm[1], 0.02, 0.06); b.disc(m, g.x, g.y, g.r * 1.12, 0.062, 0.03); });
 
   // ---- strings and frets: the distance from the nut to a note this many half steps up, on a string L long
   const up = (L, n) => L * (1 - Math.pow(2, -n / 12));
@@ -53,8 +55,8 @@ function makeCharts(THREE) {
 
   return {
     MATS, builder, up,
-    flute: () => {
-      const gems = [...stack([12, 11, 10, 9, 8, 7], COL), side(13, -0.48, 0.68, 'Thumb', -0.55, 0.5), side(1, 0.4, 0.04, 'G♯', 0.62, 0.04), side(6, 0.38, -0.78, 'E♭', 0.6, -0.78)];
+    flute: (needs) => {
+      const gems = [...stack([12, 11, 10, 9, 8, 7], COL), ...met(needs, [side(13, -0.48, 0.68, 'Thumb', -0.55, 0.5, -0.06, 0.5), side(1, 0.4, 0.04, 'G♯', 0.62, 0.04, 0.1, 0.04), side(6, 0.38, -0.78, 'E♭', 0.6, -0.78, 0.1, -0.72)])];
       return { multi: true, gems, art: (b) => {
         b.turned('silver', [[0.1, -0.92], [0.115, -0.91], [0.115, 0.91], [0.1, 0.92]]);
         b.collar('bright', 0, 0.9, 0.125, 0.04); b.collar('bright', 0, -0.905, 0.125, 0.03);   // the crown and the foot's rim
@@ -63,12 +65,12 @@ function makeCharts(THREE) {
         for (const y of [0.74, 0.245, -0.02, -0.285, -0.5, -0.58, -0.88]) b.disc('bright', 0.145, y, 0.028, 0.085, 0.03, 10);
         COL.forEach((y) => { b.disc('silver', 0, y, 0.135, 0.095, 0.035, 24); b.rod('silver', 0, y, 0.145, y, 0.022, 0.085); });
         b.disc('silver', 0, -0.86, 0.085, 0.09, 0.03);                                   // a foot key
-        arm(b, 'silver', gems[6], -0.06, 0.5); arm(b, 'silver', gems[7], 0.1, 0.04); arm(b, 'silver', gems[8], 0.1, -0.72);
+        arms(b, 'silver', gems);
       } };
     },
-    clarinet: () => {
-      const gems = [...stack([4, 6, 7, 13, 17, 18], COL), side(3, -0.48, 0.83, 'Reg', -0.7, 0.83), side(5, -0.48, 0.6, 'Thumb', -0.55, 0.43), side(1, 0.36, 0.83, 'A', 0.54, 0.83), side(2, 0.36, 0.56, 'G♯', 0.58, 0.56),
-        side(15, -0.5, -0.1, 'L pinky', -0.57, -0.285), side(22, 0.4, -0.54, 'R pinky', 0.54, -0.72)];
+    clarinet: (needs) => {
+      const gems = [...stack([4, 6, 7, 13, 17, 18], COL), ...met(needs, [side(3, -0.48, 0.83, 'Reg', -0.7, 0.83, -0.08, 0.76), side(5, -0.48, 0.6, 'Thumb', -0.55, 0.43, -0.1, 0.5), side(1, 0.36, 0.83, 'A', 0.54, 0.83, 0.1, 0.78), side(2, 0.36, 0.56, 'G♯', 0.58, 0.56, 0.13, 0.5),
+        side(15, -0.5, -0.1, 'L pinky', -0.57, -0.285, -0.12, -0.1), side(22, 0.4, -0.54, 'R pinky', 0.54, -0.72, 0.13, -0.54)])];
       return { multi: true, gems, art: (b) => {
         b.turned('ebony', [[0.2, -0.92], [0.235, -0.915], [0.21, -0.88], [0.165, -0.82], [0.14, -0.75], [0.13, -0.6], [0.13, 0.91], [0.11, 0.92]]);
         b.collar('silver', 0, -0.905, 0.24, 0.03); b.collar('silver', 0, -0.79, 0.16, 0.045);                // the bell's rim and the joints' rings
@@ -76,13 +78,12 @@ function makeCharts(THREE) {
         COL.forEach((y) => { b.disc('hollow', 0, y, 0.115, 0.1, 0.03, 24); b.ring('silver', 0, y, 0.13, 0.017, 0.108); });   // ringed tone holes
         b.rod('silver', 0.155, 0.7, 0.155, 0.06, 0.016, 0.075); b.rod('silver', 0.155, -0.08, 0.155, -0.7, 0.016, 0.075);
         for (const y of [0.7, 0.245, 0.06, -0.08, -0.285, -0.7]) b.disc('silver', 0.155, y, 0.026, 0.08, 0.03, 10);
-        arm(b, 'silver', gems[6], -0.08, 0.76); arm(b, 'silver', gems[7], -0.1, 0.5); arm(b, 'silver', gems[8], 0.1, 0.78); arm(b, 'silver', gems[9], 0.13, 0.5);
-        arm(b, 'silver', gems[10], -0.12, -0.1); arm(b, 'silver', gems[11], 0.13, -0.54);
+        arms(b, 'silver', gems);
       } };
     },
-    sax: () => {
+    sax: (needs) => {
       const X = -0.1, ys = [0.72, 0.475, 0.23, -0.05, -0.295, -0.54];
-      const gems = [...stack([21, 20, 19, 18, 17, 16], ys, X), side(3, -0.6, 0.78, 'Octave', -0.58, 0.6), side(12, -0.34, -0.77, 'Low C', -0.62, -0.77), side(4, 0.2, 0.74, 'Palm D', 0.54, 0.74)];
+      const gems = [...stack([21, 20, 19, 18, 17, 16], ys, X), ...met(needs, [side(3, -0.6, 0.78, 'Octave', -0.58, 0.6, X - 0.06, 0.78), side(12, -0.34, -0.77, 'Low C', -0.62, -0.77, X - 0.02, -0.7), side(4, 0.2, 0.74, 'Palm D', 0.54, 0.74, X + 0.05, 0.74)])];
       return { multi: true, gems, art: (b) => {
         // the body, the bow under it, and the bell turned up beside it
         b.turned('brass', [[0.12, -0.56], [0.118, -0.3], [0.095, 0.9], [0.08, 0.92]], X);
@@ -94,7 +95,7 @@ function makeCharts(THREE) {
         for (const y of [0.62, 0.35, 0.09, -0.17, -0.44]) b.disc('bright', X + 0.145, y, 0.026, 0.08, 0.03, 10);
         ys.forEach((y) => b.disc('bright', X, y, 0.138, 0.095, 0.035, 24, 0.128));
         for (const [x, y, r] of [[X + 0.56, -0.24, 0.085], [X + 0.56, -0.02, 0.095], [X + 0.29, -0.79, 0.075]]) { b.disc('bright', x, y, r, 0.135, 0.03); b.disc('brass', x, y, r * 0.55, 0.155, 0.02); }   // the big pads of the bell and bow
-        arm(b, 'bright', gems[6], X - 0.06, 0.78); arm(b, 'bright', gems[7], X - 0.02, -0.7); arm(b, 'bright', gems[8], X + 0.05, 0.74);
+        arms(b, 'bright', gems);
       } };
     },
 
