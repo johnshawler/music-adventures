@@ -11,7 +11,7 @@ const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('cour
 window.COURSE_ID = COURSE_ID;   // the local test build's course menu reads it (src/dev-students.html)
 const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
 const UNITS = /*UNITS_DATA*/[];
-const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]], fing: { midi: bitmask } }
+const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]] } (the fingerings come from the backend: LINK.fingerings)
 
 // the terms each unit adds in the course's terms game (ReadTermsProblemMakerFYB, year 1); 'Clef' is the instrument's own clef
 const UNIT_TERMS = [
@@ -181,7 +181,7 @@ const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
 const INST = UNITS.map((u) => {
   const fresh = u.units[CH.unit - 1], review = [].concat(...u.units.slice(0, CH.unit - 1));
-  return { key: u.key, name: u.name, clef: u.clef, family: u.family, fing: u.fing, tuning: u.tuning, fresh, review, notes: review.concat(fresh) };
+  return { key: u.key, name: u.name, clef: u.clef, family: u.family, fing: null, tuning: u.tuning, fresh, review, notes: review.concat(fresh) };
 });
 // the chapter's terms: [new, review], with 'Clef' read as the instrument's clef
 const chapterTerms = (clef) => {

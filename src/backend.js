@@ -12,6 +12,9 @@
 //   LINK.instruments()    the backend's instrument catalogue, loaded once: true when it is here, false if it can't be loaded
 //   LINK.instKey(id), LINK.instId(key)   a backend instrument id as this game's instrument key (src/units-data.json), and back; null
 //                         if the catalogue has no such one. Ids differ between backends, so none is written into the game
+//   LINK.fingerings(key)  an instrument's fingerings as saved in the backend's fingering editor, read anew each time (never cached, so
+//                         an edit shows in the next climb): { midi: [the default, then any alternates] }. For most instruments each
+//                         is a set of bits, one per key; for strings and the electric bass, the number of one spot
 //   LINK.levelTypes()     the question types this chapter's level offers (the student's course, else COURSE), or null
 //   LINK.session()        the student's course structure, this chapter's level and the saved playthrough, or null (once per page)
 //   LINK.questions(counts, instId) a new question set for this chapter's level: the student's, or with no student COURSE's
@@ -155,6 +158,21 @@ const LINK = (() => {
     return lv && Array.isArray(lv.question_types) ? lv.question_types.map(qtype) : null;
   }
 
+  const ONE_SPOT = ['violin', 'viola', 'cello', 'doublebass', 'electricbass'];
+  async function fingerings(key) {
+    // (the saxophones share one chart, kept under the alto's name)
+    const r = await fetch(FINGERINGS + '?' + new URLSearchParams({ instrument: key === 'tenorsaxophone' ? 'saxophone' : key }), { cache: 'no-store' });
+    let data = null; try { data = await r.json(); } catch (e) {}
+    if (!r.ok || !data || !data.success || !Array.isArray(data.fingerings)) throw new Error((data && data.reason) || `HTTP ${r.status}`);
+    const out = {}, one = ONE_SPOT.includes(key);
+    data.fingerings.forEach((f) => {
+      const all = [f.fingering, f.fingering2, f.fingering3, f.fingering4].map((v) => (v == null || v === '' ? null : Number(v) >>> 0));
+      const list = all.filter((v, k) => v != null && (v || (!k && !one)));   // (0 is open with no keys down, but only as the default, and not on a string)
+      if (list.length) out[f.midi] = list;
+    });
+    if (!Object.keys(out).length) throw new Error('it has none');
+    return out;
+  }
   async function questions(counts, instId) {
     // (mode 'level': the questions for this chapter's level; the backend also has an 'adaptive' mode)
     const id = ctx && !anon ? ctx.instrument_id : instId;   // (an anonymous ctx may still be the last instrument's)
@@ -206,7 +224,7 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, instruments, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
+  return { api, course, courseInfo, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)

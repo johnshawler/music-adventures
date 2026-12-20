@@ -29,13 +29,25 @@ The site opens on a map of the realm: pick a landmark to climb its chapter, or o
 | 11. The Dragon's Roost | 11 | Volcano with a dragon's nest | High A and B for alto sax; tied notes and dotted quarters in 3/4; D.C. al Fine, slur. The dragon circles the peak in slur-shaped arcs and settles on its nest at the summit. |
 | 12. The Star Observatory | 12 | Observatory above the clouds | High C for alto sax; tied notes, dotted quarters and eighth rests in 4/4; eighth rest. Right answers light stars that form a staff across the sky; at the summit the earlier landmarks light up round the horizon. |
 
-From Chapter 2 on, each game's three exercises use two of the unit's new notes (or terms) and one from earlier units. Chapters are defined in `src/chapters.js`; a chapter's scenery lives in its own file (`src/scene-*.js`). Notes come from each instrument's fingering data in the staging repo: `python3 src/gen-units.py <staging repo> src/units-data.json`.
+From Chapter 2 on, each game's three exercises use two of the unit's new notes (or terms) and one from earlier units. Chapters are defined in `src/chapters.js`; a chapter's scenery lives in its own file (`src/scene-*.js`). Each level's notes come from the staging repo: `python3 src/gen-units.py <staging repo> src/units-data.json`.
 
 The release number shows in the top-left corner of the game (v7 and up). It is the `VERSION` constant at the top of `src/realm-game.js`; add one for every release to the public site.
 
 Results are percentages. Every island counts the same toward its game's percentage and the final result: right is one point and wrong is none, and a Read Rhythms island earns the share of its notes tapped right, however many it has. Every note the game plays is at concert pitch for the chosen instrument, so it sits in the B-flat of the music.
 
 Play it at https://johnshawler.com/adventures/ or https://johnshawler.github.io/music-adventures/
+
+## Fingerings
+
+The game has no fingerings built in. For every climb it reads the instrument's from the backend (`FINGERINGS` in `src/config.js`, `LINK.fingerings` in `src/backend.js`), so a change saved in the fingering editor shows in the next climb with no release. Any of a note's variations is right; after a wrong answer the game shows the default. If they can't be read, the title says why: there is no built-in copy.
+
+The instruments are modelled in C++, in the game's low-poly style, and each key has the number it has in the fingering editor. After changing `modeling/instruments.cpp`, make `src/instruments.js` again:
+
+```bash
+clang++ -std=c++17 -O2 -o /tmp/instruments modeling/instruments.cpp && /tmp/instruments > src/instruments.js
+```
+
+A key added to the editor must also be added to the model. Until it is, the game leaves out the variations that use it and says so on the browser's console.
 
 ## How it is built
 
@@ -45,10 +57,11 @@ Play it at https://johnshawler.com/adventures/ or https://johnshawler.github.io/
   - `kits.js`: the stage (rendering) and sound kits from the original animation
   - `realm-game.js`: the world (the island stair, the mountain), the game props, wisp, camera and ending
   - `finale.js`: the twelve chapter finishes, one per chapter, played when a climb ends
-  - `charts.js`: the Fingering Trainer's instruments: each one's drawing, and where its keys, valves or finger spots are
+  - `instruments.js`: the Fingering Trainer's instruments, made by `modeling/instruments.cpp` (see Fingerings below); don't edit it by hand
+  - `charts.js`: turns those models into shapes in the game's materials, and their keys into the gems the player lights
   - `realm-play.js`: the game rules, input and painted HUD
   - `realm-tail.js`: the render loop and controls
-  - `level1-data.json`: each instrument's Level 1 notes and fingerings
+  - `level1-data.json`: each instrument's Level 1 notes
 - After editing anything in `src/`, run `python3 build.py` to rebuild `index.html`.
 - To release, run `python3 release.py "What changed for the player"`. It adds one to `VERSION`, rebuilds, commits, pushes, and waits until both addresses serve the new version.
 - johnshawler.com/band/ is a frozen snapshot of v42, served by its own Worker (`deploy/band-snapshot/`). Never rebuild or replace its page.

@@ -221,6 +221,13 @@ function createGame(E) {
   // An island that asks nothing needs no question: a Coming soon sign, or the Fingering Trainer with no chart (it is skipped).
   const asks = (g) => !GAMES[g].soon && (g !== 1 || hasChart());
   const holdOn = (t1, t2 = '') => { window.HOLD = [t1, t2]; LINK.tell(`${t1} ${t2}`.trim(), true); };
+  // the instrument's fingerings, read from the backend for every climb; false (and the title says why) if they can't be. There is no
+  // built-in copy to fall back on.
+  async function loadFing(inst) {
+    if (BK.noInst || posOf(1) < 0 || !asks(1)) return true;
+    try { inst.fing = await LINK.fingerings(inst.key); return true; }
+    catch (err) { console.error('Backend fingerings:', err); if (st.inst === inst) holdOn(`The fingerings for ${inst.name} could not be read (${err.message}).`, 'Reload the page to try again.'); return false; }
+  }
   // the next climb's questions, as each game's playable ones in order; a short set is topped up (three asks at most)
   async function fetchSet() {
     const my = ++BK.asks; BK.qs = null;
@@ -228,6 +235,7 @@ function createGame(E) {
     if (my !== BK.asks) return;
     if (STUCK) return;
     window.HOLD = null;   // (what stopped the last instrument may not stop this one)
+    if (!await loadFing(st.inst) || my !== BK.asks || STUCK) return;
     const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
     const instId = BK.noInst ? null : instIdOf(st.inst);
     if (!BK.noInst && instId == null) { holdOn(`The backend's instrument list has no ${st.inst.name}.`, 'Choose another instrument.'); return; }
@@ -315,7 +323,11 @@ function createGame(E) {
   });
   // how far the course's level has come in each type (the answer cards of Read Solfege and Read Intervals)
   LINK.course().then((c) => { const l = c && (c.levels || []).find((x) => +x.level === CH.n); BK.prog = l && l.activity_progression_levels; }).catch(() => {});
-  const prepareQuestions = () => { if (resumeComplete(BK.resume)) BK.qs = GAMES.map(() => []); else fetchSet(); };
+  const prepareQuestions = async () => {
+    const inst = st.inst, my = BK.asks;
+    if (BK.resume && (!await loadFing(inst) || st.inst !== inst || my !== BK.asks)) return;   // (a saved note is only playable with its fingering)
+    if (resumeComplete(BK.resume)) BK.qs = GAMES.map(() => []); else fetchSet();
+  };
   const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
@@ -444,7 +456,7 @@ function createGame(E) {
   function copyProps(g, neutral = false) {
     const omit = neutral ? new Set([
       ...(g === 0 ? [R1.faceDyn, R1.dynRoot] : []),
-      ...(g === 1 ? [R2.clefG, R2.noteG, R2.keysG, R2.plText] : []),
+      ...(g === 1 ? [R2.clefG, R2.noteG, R2.keysG, R2.nameG, R2.plText] : []),
       ...(g === 2 ? [R3.clefG, R3.askG, R3.noteG, R3.accG] : []),
       ...(g === 3 ? [R4.clefG, R4.noteG, ...R4.shields.map((q) => q.userData.labelG)] : []),
       ...(g === 4 ? [R5.dyn, ...tiles.map((q) => q.userData.label)] : []),
@@ -827,81 +839,103 @@ function createGame(E) {
   function nextRhythm() { const s = st.sub; if (!s || s.kind !== 'rhythm' || s.phase !== 'result') return; finishStop(); }
 
   // ---------------------------------------------------------------- 2. Fingering Trainer
-  // the instruments themselves are drawn in charts.js; bit is a key's place in the course data's fingering, val a whole answer
+  // the instruments are modelled in modeling/instruments.cpp and dressed in charts.js; this one's model, by its family or its own name
   const CHARTS = makeCharts(THREE);
-  // whether a woodwind's key is used by a note met so far, which decides the side keys drawn (charts.js): st.inst.notes has this
-  // level's notes and all the earlier ones, so keys once drawn stay for every level after; a question's own note always counts too
-  const needsKey = (bit) => pool().concat(st.seqs.finger).some((n) => n && (st.inst.fing[n.midi] >>> bit) & 1);
-  const LAYOUTS = {
-    sax: () => CHARTS.sax(needsKey), clarinet: () => CHARTS.clarinet(needsKey), flute: () => CHARTS.flute(needsKey), slide: CHARTS.slide, bass: CHARTS.bass,
-    valves: () => (/horn$/.test(st.inst.key) ? CHARTS.rotary(st.inst.key === 'dhorn') : CHARTS.pistons()),
-    bells: () => CHARTS.bells(R2.octave),
-    strings: () => CHARTS.board(openOf().map(pretty), spotsOf()),
-  };
-  // String instruments have a fingerboard instead (from Orchestra Adventures): a column of gems for each open string and one
-  // for each finger spot (semitones above the open string). The player touches one gem: the string and finger that play the
-  // note. Any spot that sounds the written note is right (A on the violin is the open A string or 4 on D).
-  const SPOTS = {
-    violin: [[0, 'Open'], [2, '1'], [3, 'Low 2'], [4, 'High 2'], [5, '3'], [7, '4']],
-    viola: [[0, 'Open'], [2, '1'], [3, 'Low 2'], [4, 'High 2'], [5, '3'], [7, '4']],
-    cello: [[0, 'Open'], [2, '1'], [3, '2'], [4, '3'], [5, '4']],
-    doublebass: [[0, 'Open'], [2, '1'], [3, '2'], [4, '4'], [5, 'III 1'], [6, 'III 2'], [7, 'III 4']],
-  };
-  const spotsOf = () => SPOTS[st.inst.key] || SPOTS.violin;
+  const modelOf = (i) => ({ slide: 'trombone', bass: 'electricbass', strings: i.key, valves: { trumpet: 'trumpet', tuba: 'tuba', fhorn: 'horn', bbhorn: 'horn', dhorn: 'dhorn' }[i.key] || 'euphonium' }[i.family] || i.family);
+  const WOODWIND = () => ['flute', 'clarinet', 'sax', 'oboe', 'bassoon'].includes(st.inst.family), STRINGS = () => st.inst.family === 'strings';
+  const ONE = () => STRINGS() || st.inst.family === 'bass';   // the answer is one spot's number; for the others it is a set of bits, one for each key
+  const hasChart = () => !!INSTRUMENT_MODELS[modelOf(st.inst)], keysOf = () => CHARTS.keys(modelOf(st.inst));
+  // the backend's fingerings for note n: the default first, then any alternates (LINK.fingerings)
+  const fingOf = (n) => (st.inst.fing && st.inst.fing[n.midi]) || [];
+  // whether a woodwind's key is used by a note met so far, which decides the side keys shown: st.inst.notes has this
+  // level's notes and all the earlier ones, so keys once shown stay for every level after; a question's own note always counts too.
+  // A left thumb key (Thumb, Octave) is shown from the first note that uses it; the other side keys all together from the first note
+  // that uses any one of them, so the student has to choose the right one
+  const needsKey = (id) => pool().concat(st.seqs.finger).some((n) => n && fingOf(n).some((v) => (v >>> id) & 1));
+  // A string instrument has spots: a row across the strings for each finger, off half steps above the open strings. The player
+  // touches one: the string and finger that play the note. The backend says which are right (A on the violin is the open A
+  // string or 4 on D). These rows are shown only if a note of the course uses them.
+  const RARE = { violin: [1, 6], viola: [1, 6], cello: [1, 6, 7], doublebass: [1] };
   const openOf = () => (st.inst.tuning || []).map(parseNote);
-  // every [string, offset] that plays note n on this instrument
-  const spotsFor = (n) => { const out = []; openOf().forEach((o, s) => spotsOf().forEach(([off]) => { if (o.midi + off === n.midi) out.push([s, off]); })); return out.sort((a, b) => a[1] - b[1]); };
-  const spotName = ([s, off]) => `${off ? `finger ${spotsOf().find((x) => x[0] === off)[1]}` : 'open'} on the ${pretty(openOf()[s])} string`;
-  const STRINGS = () => st.inst.family === 'strings';
+  const spotsFor = (n) => fingOf(n).map((v) => keysOf().find((k) => k.id === v)).filter(Boolean);
+  const spotName = (k) => `${k.off ? `finger ${keysOf().find((x) => !x.s && x.off === k.off).label}` : 'open'} on the ${pretty(openOf()[k.s])} string`;
+  function layoutOf() {
+    const name = modelOf(st.inst); let show;
+    if (WOODWIND()) { const all = keysOf().some((k) => k.side && !k.thumb && needsKey(k.id)); show = (k) => !k.side || all || needsKey(k.id); }
+    if (STRINGS()) { const u = UNITS.find((x) => x.key === st.inst.key), used = [].concat(...u.units).map(parseNote).concat(st.seqs.finger.filter(Boolean)).flatMap((n) => spotsFor(n).map((k) => k.off)); show = (k) => !RARE[name].includes(k.off) || used.includes(k.off); }
+    const L = CHARTS.layout(name, { show, one: ONE() });
+    L.multi = WOODWIND() || st.inst.family === 'valves'; L.note = st.inst.family === 'valves' ? 'No gems lit means open.' : '';
+    if (name === 'bells') L.gems.forEach((g) => { g.midi = R2.octave + g.id; g.bit = bellBit(g.midi); });
+    return L;
+  }
+  // the bells' bars are numbered from F♯3 in the backend, with the low F added later as the last
+  const bellBit = (midi) => (midi === 53 ? 31 : midi >= 54 && midi <= 84 ? midi - 54 : -1);
+  // the fingerings of note n that the instrument here can show. One that uses a key the model lacks (a key added in the editor but not
+  // yet in modeling/instruments.cpp) is left out, with a note on the console; a note with none left is not asked
+  function shownFing(n) {
+    if (st.inst.family === 'bells') return fingOf(n).filter((v) => bellBit(n.midi) >= 0 && v === (1 << bellBit(n.midi)) >>> 0);   // (only the note's own octave is shown)
+    const ids = keysOf().map((k) => k.id);
+    return fingOf(n).filter((v) => { const bad = ONE() ? (ids.includes(v) ? [] : [v]) : [...Array(32).keys()].filter((b) => (v >>> b) & 1 && !ids.includes(b)); if (bad.length) console.warn(`${st.inst.name} ${n.name}: the instrument has no key ${bad.join(', ')}`); return !bad.length; });
+  }
   // can this instrument show a fingering for note n?
-  const hasChart = () => !!(STRINGS() ? st.inst.tuning : st.inst.family && LAYOUTS[st.inst.family]);   // oboe and bassoon have none in the course data
-  function canFinger(n) { return STRINGS() ? spotsFor(n).length > 0 : !!(st.inst.family && LAYOUTS[st.inst.family] && st.inst.fing && st.inst.fing[n.midi] != null); }
+  const canFinger = (n) => hasChart() && shownFing(n).length > 0;
   // where the note stands on the staff, in spaces from its left end
   const NOTE_SU = 8.2;
-  // the instrument's shapes, made once and kept (pictures of an island left behind may still be using them)
-  const artOf = {};
-  const art = (key, draw) => artOf[key] || (artOf[key] = (() => { const b = CHARTS.builder(); draw(b); return b.done(); })());
-  const gemGeo = {};
+  const gemGeo = {}, made = {}, once = (id, f) => made[id] || (made[id] = f());   // (shapes made once and kept: clear() frees only the words)
   const GEM = (r) => gemGeo[r] || (gemGeo[r] = (() => { const g = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); g.rotateX(Math.PI / 2); return g; })());
   // the bells show only the octave (C to B) the question's note is in; true when that is another one
   const showOctave = (n) => { const o = n.midi - n.midi % 12, other = o !== R2.octave; R2.octave = o; return other; };
+  // a little wooden tag, so a key's name reads against any scenery
+  function tag(kg, s, x, y, z) {
+    const l = text(kg, s, x, y, z + 0.035, { height: 0.17, face: CINZEL_B, color: C.gilt });
+    add(kg, once('tag ' + s, () => K.roundedBox(l.userData.w + 0.1, 0.21, 0.05, 0.02, 1)), M.woodDark, x, y, z, { cast: false });
+  }
   function buildKeys() {
-    clear(R2.keysG); clear(R2.plText); R2.gems = []; R2.slide = null;
-    text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
-    const L = LAYOUTS[st.inst.family](); R2.layout = L;
-    const kg = group(R2.keysG, 1.53, 0, 0);
-    art([st.inst.key, ...L.gems.filter((g) => g.arm).map((g) => g.bit)].join(' '), L.art).forEach(([g, m]) => add(kg, g, m));   // straight on the stone, with its own shadow
-    (L.heads || []).forEach(([s, x]) => text(kg, s, x, 0.8, 0.06, { height: 0.13, face: CINZEL, color: C.ink }));
-    // the trombone's slide: its handle goes to the position touched
-    R2.side = { kg, x: 0.83 };
-    if (L.slide) { const g = group(kg, L.slide.x, L.slide.y0, 0.01); art(st.inst.key + ' slide', L.slide.parts).forEach(([q, m]) => add(g, q, m, 0, 0, 0, { cast: false })); R2.slide = { g, y0: L.slide.y0 }; }
+    clear(R2.keysG); clear(R2.plText); clear(R2.nameG); R2.gems = []; R2.slide = null;
+    const L = layoutOf(), kg = R2.keysG; R2.layout = L;
+    // a lying instrument takes the place of the name's plate, so the name goes on the stone beside the staff
+    if (L.lying) text(R2.nameG, st.inst.name, 1.55, 0, 0.004, { height: 0.3, face: CINZEL, maxW: 1.4 }); else text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
+    L.body.forEach(([g, m]) => add(kg, g, m));
+    L.heads.forEach(([s, x, y]) => tag(kg, s, x, y, 0.2));
+    if (L.slide.length) { const g = group(kg); L.slide.forEach(([q, m]) => add(g, q, m)); R2.slide = { g, y0: L.gems[0].y }; }   // the trombone's handle goes to the position touched
     L.gems.forEach((gd, idx) => {
-      const r = gd.r, k = group(kg, gd.x, gd.y, gd.z);
-      if (gd.s != null) gd.midi = openOf()[gd.s].midi + gd.off;
-      if (gd.stem) { const q = new THREE.CylinderGeometry(0.035, 0.035, gd.stem, 10); add(k, q, CHARTS.MATS.silver, 0, -gd.stem / 2, -0.06, { cast: false }); }
-      add(k, cylZ(r, 0.03, 20), M.gold, 0, 0, -0.01, { cast: false });
-      const pearl = glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true }); add(k, GEM(r), pearl, 0, 0, 0.03, { cast: false });
-      const hit = gd.hit ? box(gd.hit[0], gd.hit[1], 0.1) : cylZ(r * 1.5, 0.1, 8);
-      pickable(add(kg, hit, M.hit, gd.x, gd.y, gd.z + 0.05, { cast: false }), { kind: 'gem', idx });
-      if (gd.label) text(kg, gd.label, gd.lx, gd.ly, gd.lz || 0.05, { height: gd.lh || 0.12, face: CINZEL, color: C.ink });
+      const r = gd.r, k = group(kg, gd.x, gd.y, gd.z), gem = group(k); gem.scale.set(gd.sx, gd.sy, 1); gem.rotation.z = gd.rot || 0;   // (a long or slanted key)
+      L.moving(gd).forEach(([q, m]) => add(k, q, m, -gd.x, -gd.y, -gd.z));
+      add(gem, once('rim' + r.toFixed(3), () => cylZ(r, 0.03, 12)), M.gold, 0, 0, -0.005, { cast: false });
+      const pearl = glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true }); add(gem, GEM(r), pearl, 0, 0, 0.035, { cast: false });
+      pickable(add(kg, once('hit', () => box(1, 1, 0.1)), M.hit, gd.x, gd.y + gd.hy, gd.z + 0.06, { cast: false }), { kind: 'gem', idx }).scale.set(gd.hit[0], gd.hit[1], 1);
+      if (gd.label) tag(kg, gd.label, gd.lx, gd.ly, gd.lz);
       R2.gems.push({ gd, k, pearl, on: false, down: 0 });
     });
+    riseTo();
+  }
+  // The instrument stands in front of the stone, right of the staff, or lies below it. It rises from under the island when the player
+  // arrives (R2.up, 0 to 1), as the lamps there, and the name's plate if it would be covered, sink out of its way
+  const RISE = 1.1, STAND = [2.48, 2.2, 1.0], LIE = [0.1, 1.08, 1.25];
+  function riseTo() {
+    const L = R2.layout, u = R2.up, b = 1.4, e = 1 + (b + 1) * Math.pow(u - 1, 3) + b * Math.pow(u - 1, 2), [x, y, z] = L.lying ? LIE : STAND;   // (a little past its place, then back)
+    R2.keysG.position.set(x, y - (1 - e) * (L.lying ? 2.6 : 5), z); R2.keysG.rotation.z = (1 - u) * (L.lying ? 0.12 : -0.08);
+    const s = Math.min(1, u * 2); R2.low.position.y = -1.6 * s; R2.lowPl.position.y = L.lying ? -1.6 * s : 0;
   }
   // a key, button or lever goes down when it is touched, and the trombone's slide moves: drawn a little nearer each frame
   function moveKeys() {
+    if (!R2.layout) return;
+    const dt = Math.max(0, Math.min(0.1, G.t - (R2.seen || 0))); R2.seen = G.t;
+    R2.keysG.visible = G.mode === 'play';   // (a picture of the island being left keeps it; on the next one it starts below)
+    if (R2.up < 1 && G.mode === 'play') { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); }
     for (const g of R2.gems) {
-      const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (!d || g.down === to) continue;
+      const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (g.down === to) continue;
       g.down += (to - g.down) * 0.4; if (Math.abs(to - g.down) < 0.01) g.down = to;
       g.k.position.set(g.gd.x + d[0] * g.down, g.gd.y + d[1] * g.down, g.gd.z + d[2] * g.down);
     }
-    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y : R2.slide.y0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.002 ? y : p.y + (y - p.y) * 0.3; }
+    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y - R2.slide.y0 : 0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.004 ? y : p.y + (y - p.y) * 0.3; }
   }
   // the stone's pale panel, as the staff may fill it (face coordinates)
   const FINGER_WIN = [-0.88, 0.88];
   function setupFinger() {
-    if (!hasChart()) { clear(R2.keysG); clear(R2.noteG); clear(R2.clefG); clear(R2.plText); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`The course data has no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
+    if (!hasChart()) { R2.layout = null; for (const q of [R2.keysG, R2.nameG, R2.noteG, R2.clefG, R2.plText]) clear(q); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`There is no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
     const ns = staffNotes(st.seqs.finger); fitStaff(R2.sf, FINGER_WIN, st.inst.clef, Math.min(...ns.map((n) => reachLo(n))), Math.max(...ns.map((n) => reachHi(n))));
-    showOctave(st.seqs.finger[0]); buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
+    showOctave(st.seqs.finger[0]); R2.up = 0; buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
   }
   // a game's three exercises: in Chapter 1 any of the unit's notes; later, two new notes and one from earlier units
@@ -923,29 +957,25 @@ function createGame(E) {
     const L = R2.layout, g = R2.gems[idx];
     if (L.multi) g.on = !g.on; else R2.gems.forEach((o) => { o.on = o === g ? !o.on : false; });
     R2.gems.forEach((o) => set(o.pearl, o.on ? 1 : 0));
-    // the wisp goes to the gem; the little dragon is too big for that, so it hovers beside the chart, level with the gem
-    wispTo(CLAYED ? world(R2.side.kg, R2.side.x, g.gd.y, 0.2) : world(g.k, 0.16, -0.02, 0.18), 0.22, 0.08);
-    if (STRINGS()) { audio(); if (g.on) snd.pluck(concert({ midi: g.gd.midi }), 0.5, 0.12); } else snd.chime(['D6', 'F6', 'G6', 'Bb6', 'C6', 'Eb6', 'A5'][idx % 7], 0.1);
+    // the wisp goes to the gem; the little dragon is too big for that, so it hovers beside the instrument
+    wispTo(CLAYED ? (L.lying ? world(R2.keysG, g.gd.x, 0.75, 0.3) : world(R2.keysG, 1.5, g.gd.y, 0.3)) : world(g.k, g.gd.w / 2 + 0.05, g.gd.h / 2 + 0.05, 0.25), 0.22, 0.08);
+    if (STRINGS()) { audio(); if (g.on) snd.pluck(concert({ midi: openOf()[g.gd.s].midi + g.gd.off }), 0.5, 0.12); } else snd.chime(['D6', 'F6', 'G6', 'Bb6', 'C6', 'Eb6', 'A5'][idx % 7], 0.1);
   }
-  function wantSet(target) {
-    const L = R2.layout, f = st.inst.family;
-    if (L.multi) return R2.gems.map((g) => !!(target & (1 << g.gd.bit)));
-    if (f === 'slide') return R2.gems.map((g) => g.gd.val === target);
-    if (f === 'bass') { const d = target <= 0x14 ? (target - 1) % 4 + 1 + 4 * Math.floor((target - 1) / 4) : 4 + 4 * (target - 16); return R2.gems.map((g) => g.gd.val === d); }
-    if (f === 'bells') { let m = null; for (let b = 0; b < 32; b++) if ((target >>> b) & 1) { m = b === 31 ? 53 : 54 + b; break; } return R2.gems.map((g) => g.gd.val === m); }
-    return R2.gems.map(() => false);
-  }
+  // which gems the fingering v presses
+  const wantSet = (v) => R2.gems.map((g) => (ONE() ? g.gd.val === v : g.gd.bit >= 0 && !!((v >>> g.gd.bit) & 1)));
   function checkFinger() {
     const s = st.sub; if (!s || s.kind !== 'finger' || s.locked) return;
     s.locked = true; audio();
-    const want = STRINGS() ? R2.gems.map((g) => g.gd.midi === s.n.midi) : wantSet(st.inst.fing[s.n.midi]);
-    const ok = STRINGS() ? R2.gems.some((g, i) => g.on && want[i]) : R2.gems.every((g, i) => g.on === want[i]);
+    // right if it is any of the backend's fingerings for the note. The green gems then show that one; after a wrong answer, the default
+    // (on a string instrument, where each is one spot, all of them)
+    const sets = shownFing(s.n).map(wantSet), hit = sets.findIndex((w) => R2.gems.every((g, i) => g.on === w[i])), ok = hit >= 0;
+    const want = STRINGS() ? R2.gems.map((_, i) => sets.some((w) => w[i])) : sets[ok ? hit : 0];
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0);
     R2.gems.forEach((g, i) => { g.want = want[i]; if (want[i]) { tintTo(g.pearl, C.good); set(g.pearl, 1); } else if (g.on) { tintTo(g.pearl, C.bad); set(g.pearl, 1); } });
     tintTo(s.nm.userData.mat, ok ? C.lit : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
     snd.horn(concert(s.n)); ok ? snd.right() : snd.wrong();
     if (STRINGS()) { const where = spotsFor(s.n).map(spotName).join(' or '); say(ok ? `Correct: ${where}.` : `Not quite. ${sci(s.n)} is ${where}: the green gem${want.filter(Boolean).length > 1 ? 's' : ''}.`, ok ? 'good' : 'bad'); }
-    else say(ok ? 'Correct fingering!' : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
+    else say(ok ? (hit ? 'Correct: that is another fingering for this note.' : 'Correct fingering!') : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
     s.waitNext = true; at(ok ? 1.3 : 2.6, () => { if (st.sub === s && s.waitNext) nextFinger(); });
   }
   function nextFinger() { const s = st.sub; if (!s || !s.waitNext) return; s.waitNext = false; finishStop(); }

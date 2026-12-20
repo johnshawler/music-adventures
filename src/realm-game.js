@@ -347,13 +347,14 @@
       const PY = 2.55, PW = 4.7, PH = 1.9, DAIS = 0.55;
       // the clay chapters: the dragon's perch, a stump of clay at the front right of each island (further in when the screen is tall)
       const PERCH = TALL ? [2.3, 0, 2.3] : [3.25, 0, 1.35], PERCH_H = TALL ? 0.55 : 0.95;
+      const perchOf = (game) => (game === 1 ? [-3.4, 0, PERCH[2]] : PERCH);   // (the Fingering Trainer's instrument stands at the right)
       const gameOf = (i) => PLAYED[i % NP];
       const isl = Array.from({ length: NS }, (_, i) => {
         const a = A0 + i * DA, g = group(scene, RAD * Math.sin(a), i * STEP, RAD * Math.cos(a)); g.rotation.y = a;
         ISLET(g, 4.7, 7 + (i % 2), i + 1);
         // the platform the game stands on (the clay chapters build their own: a log slice, a drum, an ice floe...), and the dragon's perch
         if (gameOf(i) < 4) { if (CLAYED) LAND.dais(g, i, DAIS); else { const d = add(g, new THREE.CylinderGeometry(1, 1.06, DAIS, 9), M.stone, 0, DAIS / 2, 0.55); d.scale.set(3.25, 1, 1.15); } }
-        if (CLAYED) LAND.perch(g, i, PERCH, PERCH_H);
+        if (CLAYED) LAND.perch(g, i, perchOf(gameOf(i)), PERCH_H);
         [[-3.5, -1.5, 3.4], [3.3, -2.0, 3.9], [-2.1, -3.1, 4.6], [1.5, -3.3, 4.2], [-0.2, -2.6, 3.2], [3.9, -0.4, 2.3]].forEach(([x, z, h], k) => { if ((k + i) % 6 !== 5) PINE(g, x + (K.hash(i, k) - 0.5) * 0.5, 0, z, h * (0.85 + 0.3 * K.hash(i, k + 7)), k + i); });
         // the island's small decorations: the chapter's own (LAND.decor), or the castle world's crystals and glowing mushrooms
         if (LAND && LAND.decor) LAND.decor(g, i); else {
@@ -511,7 +512,7 @@
         R1.anims = anims.slice(own);   // what still moves while a rhythm is played
       }
 
-      // ---- 2. Fingering Trainer: a standing stone; the note is cut into its face beside the instrument's keys, set as gems
+      // ---- 2. Fingering Trainer: a standing stone with the note cut into its face; the instrument rises in front of it, its keys set with gems
       const R2 = {};
       {
         const g = props[1];
@@ -521,11 +522,11 @@
         const face = group(g, 0, PY, 0.032), sf = staff(face, -2.15, 2.85, -0.45);
         const runeM = lum(...(PP.rune || ['#3a6a8a', '#6fe6ff']), 1.2);
         for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) { const r = group(g, sx * 2.62, PY + 0.75 - k * 0.42, 0.0); add(r, box(0.035, 0.22, 0.02), runeM, 0, 0, 0, { cast: false }); const d = add(r, box(0.035, 0.13, 0.02), runeM, 0.05 * ((k % 2) * 2 - 1), 0.03 * (k % 3 - 1), 0, { cast: false }); d.rotation.z = (k % 2 ? 1 : -1) * (0.7 + 0.2 * k); }
-        const pl = group(g, -1.25, DAIS + 0.3, 0.75); pl.rotation.x = -0.45; add(pl, K.roundedBox(2.05, 0.5, 0.12, 0.03, 2), M.stoneLight);
+        const low = group(g), lowPl = group(g), pl = group(lowPl, -1.25, DAIS + 0.3, 0.75); pl.rotation.x = -0.45; add(pl, K.roundedBox(2.05, 0.5, 0.12, 0.03, 2), M.stoneLight);
         const plText = group(pl);
-        const flames = [0.75, 1.95].map((x) => { add(g, new THREE.CylinderGeometry(0.2, 0.09, 0.3, 7), M.gold, x, DAIS + 0.3, 0.8); add(g, new THREE.CylinderGeometry(0.05, 0.11, 0.18, 6), M.stoneDark, x, DAIS + 0.09, 0.8); return add(g, CONE7, M_WARM, x, DAIS + 0.62, 0.8, { cast: false }); });
+        const flames = [0.75, 1.95].map((x) => { add(low, new THREE.CylinderGeometry(0.2, 0.09, 0.3, 7), M.gold, x, DAIS + 0.3, 0.8); add(low, new THREE.CylinderGeometry(0.05, 0.11, 0.18, 6), M.stoneDark, x, DAIS + 0.09, 0.8); return add(low, CONE7, M_WARM, x, DAIS + 0.62, 0.8, { cast: false }); });
         anims.push((t) => flames.forEach((f, k) => { const fl = 1 + 0.12 * Math.sin(t * 17 + k * 2) * Math.sin(t * 7.1 + k); f.scale.set(0.13 * fl, 0.36 * (2 - fl), 0.13 * fl); f.rotation.y = t * 3 + k; }));
-        Object.assign(R2, { face, sf, clefG: group(face), noteG: group(face), keysG: group(face), plText, gems: [] });
+        Object.assign(R2, { face, sf, clefG: group(face), noteG: group(face), keysG: group(g), nameG: group(face), low, lowPl, plText, gems: [] });
         restLocal[1] = [-2.0, PY + 1.35, 1.0];
       }
 
@@ -826,7 +827,7 @@
           m.flatShading = false; m.metalness = 0; m.roughness = Math.max(m.roughness, 0.5);
           CLAY.patch(m, { lite: true, tile: 1.2, bump: 0.005, lump: 0, marbleAmount: l < 0.02 ? 0 : 0.3 });
         });
-        for (let k = 0; k < 8; k++) restLocal[k] = [PERCH[0], PERCH_H, PERCH[2]];
+        for (let k = 0; k < 8; k++) { const p = perchOf(k); restLocal[k] = [p[0], PERCH_H, p[2]]; }
       }
 
       // ------------------------------------------------------------ the guide. The wisp: on the flights it keeps the movie's path; on an island it goes where the
