@@ -872,21 +872,19 @@ function createGame(E) {
     if (STRINGS()) { const u = UNITS.find((x) => x.key === st.inst.key), used = [].concat(...u.units).map(parseNote).concat(st.seqs.finger.filter(Boolean)).flatMap((n) => spotsFor(n).map((k) => k.off)); show = (k) => !RARE[name].includes(k.off) || used.includes(k.off); }
     const L = CHARTS.layout(name, { show, one: ONE() });
     L.multi = WOODWIND() || st.inst.family === 'valves'; L.note = st.inst.family === 'valves' ? 'No gems lit means open.' : '';
-    if (name === 'bells') L.gems.forEach((g) => { g.midi = R2.octave + g.id; g.bit = bellBit(g.midi); });
     return L;
   }
   // the bells' bars are numbered from F♯3 in the backend, with the low F added later as the last
   const bellBit = (midi) => (midi === 53 ? 31 : midi >= 54 && midi <= 84 ? midi - 54 : -1);
   // The backend alone says which bar plays a note, so a bar changed in the fingering editor counts as it is (#25). bellBar is the one bar
-  // a fingering names (its MIDI number), or -1 for none or several; bellOctave is the octave of note n's default bar, or null.
+  // a fingering names (its MIDI number), or -1 for none or several.
   const bellBar = (v) => { const b = 31 - Math.clz32(v); return v && v === (1 << b) >>> 0 ? (b === 31 ? 53 : b + 54) : -1; };
-  const bellOctave = (n) => { const m = bellBar(fingOf(n)[0]); return m < 0 ? null : m - m % 12; };
   // the fingerings of note n that the instrument here can show. One that uses a key the model lacks (a key added in the editor but not
   // yet in modeling/instruments.cpp) is left out, with a note on the console; a note with none left is not asked
   function shownFing(n) {
-    // the bells show one octave and take one bar: an alternate in another octave or with several bars is left out, and a note whose
-    // default isn't one bar is not asked (an alternate must not pass for the default)
-    if (st.inst.family === 'bells') { const o = bellOctave(n); return fingOf(n).filter((v) => { const m = bellBar(v), ok = o != null && m >= 0 && m - m % 12 === o; if (!ok) console.warn(`${st.inst.name} ${n.name}: fingering ${v} left out (${o == null ? 'the default is not one bar' : m < 0 ? 'not one bar' : 'in another octave than the default'})`); return ok; }); }
+    // the bells show every bar, so an alternate counts in any octave; but one bar is struck at a time, so one with several is left out,
+    // and a note whose default isn't one bar is not asked (an alternate must not pass for the default)
+    if (st.inst.family === 'bells') { const main = bellBar(fingOf(n)[0]) >= 0; return fingOf(n).filter((v) => { const ok = main && bellBar(v) >= 0; if (!ok) console.warn(`${st.inst.name} ${n.name}: fingering ${v} left out (${main ? 'not one bar' : 'the default is not one bar'})`); return ok; }); }
     const ids = keysOf().map((k) => k.id);
     return fingOf(n).filter((v) => { const bad = ONE() ? (ids.includes(v) ? [] : [v]) : [...Array(32).keys()].filter((b) => (v >>> b) & 1 && !ids.includes(b)); if (bad.length) console.warn(`${st.inst.name} ${n.name}: the instrument has no key ${bad.join(', ')}`); return !bad.length; });
   }
@@ -896,8 +894,6 @@ function createGame(E) {
   const NOTE_SU = 8.2;
   const gemGeo = {}, made = {}, once = (id, f) => made[id] || (made[id] = f());   // (shapes made once and kept: clear() frees only the words)
   const GEM = (r) => gemGeo[r] || (gemGeo[r] = (() => { const g = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); g.rotateX(Math.PI / 2); return g; })());
-  // the bells show only the octave (C to B) of the question's default bar; true when that is another one
-  const showOctave = (n) => { const o = (st.inst.family === 'bells' ? bellOctave(n) : null) ?? n.midi - n.midi % 12, other = o !== R2.octave; R2.octave = o; return other; };
   // a little wooden tag, so a key's name reads against any scenery
   function tag(kg, s, x, y, z) {
     const l = text(kg, s, x, y, z + 0.035, { height: 0.17, face: CINZEL_B, color: C.gilt });
@@ -908,14 +904,18 @@ function createGame(E) {
     const L = layoutOf(), kg = R2.keysG; R2.layout = L;
     // a lying instrument takes the place of the name's plate, so the name goes on the stone beside the staff
     if (L.lying) text(R2.nameG, st.inst.name, 1.55, 0, 0.004, { height: 0.3, face: CINZEL, maxW: 1.4 }); else text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 });
-    L.body.forEach(([g, m]) => add(kg, g, m));
+    const bells = L.name === 'bells'; kg.rotation.set(0, 0, 0); kg.scale.setScalar(1);
+    L.body.forEach(([g, m]) => add(kg, g, m, 0, 0, 0, { cast: !bells }));
     L.heads.forEach(([s, x, y]) => tag(kg, s, x, y, 0.2));
     if (L.slide.length) { const g = group(kg); L.slide.forEach(([q, m]) => add(g, q, m)); R2.slide = { g, y0: L.gems[0].y }; }   // the trombone's handle goes to the position touched
     L.gems.forEach((gd, idx) => {
       const r = gd.r, k = group(kg, gd.x, gd.y, gd.z), gem = group(k); gem.scale.set(gd.sx, gd.sy, 1); gem.rotation.z = gd.rot || 0;   // (a long or slanted key)
       L.moving(gd).forEach(([q, m]) => add(k, q, m, -gd.x, -gd.y, -gd.z));
-      add(gem, once('rim' + r.toFixed(3), () => cylZ(r, 0.03, 12)), M.gold, 0, 0, -0.005, { cast: false });
-      const pearl = glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true }); add(gem, GEM(r), pearl, 0, 0, 0.035, { cast: false });
+      if (!bells) add(gem, once('rim' + r.toFixed(3), () => cylZ(r, 0.03, 12)), M.gold, 0, 0, -0.005, { cast: false });
+      // (a bell has no gem: its whole bar lights up)
+      const pearl = bells ? glowing(gd.y > 0 ? '#17161b' : '#dfe5f0', 0.1, { rough: 0.4, tint: 1 }) : glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true });
+      if (bells) { gem.scale.set(1, 1, 1); add(gem, once('bar' + gd.h.toFixed(2), () => K.roundedBox(gd.w, gd.h, 0.08, 0.02, 1)), pearl, 0, 0, 0, { cast: false }); for (const t of [-1, 1]) add(gem, once('pin', () => cylZ(0.022, 0.02, 8)), M.gold, 0, t * gd.h * 0.38, 0.045, { cast: false }); }
+      else add(gem, GEM(r), pearl, 0, 0, 0.035, { cast: false });
       pickable(add(kg, once('hit', () => box(1, 1, 0.1)), M.hit, gd.x, gd.y + gd.hy, gd.z + 0.06, { cast: false }), { kind: 'gem', idx }).scale.set(gd.hit[0], gd.hit[1], 1);
       if (gd.label) tag(kg, gd.label, gd.lx, gd.ly, gd.lz);
       R2.gems.push({ gd, k, pearl, on: false, down: 0 });
@@ -927,15 +927,29 @@ function createGame(E) {
   const RISE = 1.1, STAND = [2.48, 2.2, 1.0], LIE = [0.1, 1.08, 1.25];
   function riseTo() {
     const L = R2.layout, u = R2.up, b = 1.4, e = 1 + (b + 1) * Math.pow(u - 1, 3) + b * Math.pow(u - 1, 2), [x, y, z] = L.lying ? LIE : STAND;   // (a little past its place, then back)
-    R2.keysG.position.set(x, y - (1 - e) * (L.lying ? 2.6 : 5), z); R2.keysG.rotation.z = (1 - u) * (L.lying ? 0.12 : -0.08);
+    if (L.name === 'bells') placeBells(e); else { R2.keysG.position.set(x, y - (1 - e) * (L.lying ? 2.6 : 5), z); R2.keysG.rotation.z = (1 - u) * (L.lying ? 0.12 : -0.08); }
     const s = Math.min(1, u * 2); R2.low.position.y = -1.6 * s; R2.lowPl.position.y = L.lying ? -1.6 * s : 0;
   }
+  // The bells are too wide to lie on the island: all 32 bars go straight across the picture, square to the camera and near it, so nothing
+  // stands in front, with the frame's top edge just below the panel the staff is on. e: how far they have risen
+  const BELLS = { w: 7.6, top: 0.53, near: 4.5 };
+  function placeBells(e) {
+    const c = S.camera, g = R2.keysG, th = Math.tan(c.fov * Math.PI / 360) / c.zoom, d = BELLS.near / (2 * th * c.aspect), k = 0.965 * BELLS.near / BELLS.w; c.updateMatrixWorld(); g.parent.updateWorldMatrix(true, false);
+    const foot = Math.min(...R2.foot.map((p) => g.parent.localToWorld(p.clone()).project(c).y)) - 0.015;
+    g.position.copy(g.parent.worldToLocal(c.localToWorld(new THREE.Vector3(0, foot * d * th - BELLS.top * k - (1 - e) * 1.6, -d))));
+    g.quaternion.copy(g.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(c.getWorldQuaternion(new THREE.Quaternion()))); g.scale.setScalar(k);
+  }
+  // The little dragon's perch is behind the bells, so it waits in the air over their right end, as far off as its perch is
+  R2.rest = (i) => {
+    if (!CLAYED || G.mode !== 'play' || i !== st.stop || !R2.layout || R2.layout.name !== 'bells') return null;
+    const c = S.camera.getWorldPosition(new THREE.Vector3()), dir = world(R2.keysG, 3.15, 0.72, 0).sub(c).normalize(); return c.add(dir.multiplyScalar(R2.far || 9));
+  };
   // a key, button or lever goes down when it is touched, and the trombone's slide moves: drawn a little nearer each frame
   function moveKeys() {
     if (!R2.layout) return;
     const dt = Math.max(0, Math.min(0.1, G.t - (R2.seen || 0))); R2.seen = G.t;
     R2.keysG.visible = G.mode === 'play';   // (a picture of the island being left keeps it; on the next one it starts below)
-    if (R2.up < 1 && G.mode === 'play') { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); }
+    if (R2.up < 1 && G.mode === 'play') { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); } else if (G.mode === 'play' && R2.layout.name === 'bells') placeBells(1);   // (the camera drifts a little)
     for (const g of R2.gems) {
       const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (g.down === to) continue;
       g.down += (to - g.down) * 0.4; if (Math.abs(to - g.down) < 0.01) g.down = to;
@@ -948,8 +962,9 @@ function createGame(E) {
   function setupFinger() {
     if (!hasChart()) { R2.layout = null; for (const q of [R2.keysG, R2.nameG, R2.noteG, R2.clefG, R2.plText]) clear(q); text(R2.plText, st.inst.name, 0, 0, 0.065, { height: 0.27, face: CINZEL, maxW: 1.9 }); skipStop(`There is no fingering chart for ${st.inst.name} yet, so this island is skipped.`); return; }
     const ns = staffNotes(st.seqs.finger); fitStaff(R2.sf, FINGER_WIN, st.inst.clef, Math.min(...ns.map((n) => reachLo(n))), Math.max(...ns.map((n) => reachHi(n))));
-    showOctave(st.seqs.finger[0]); R2.up = 0; buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
+    R2.up = 0; buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
+    if (CLAYED && R2.layout.name === 'bells') { R2.far = WS.pos.distanceTo(S.camera.getWorldPosition(new THREE.Vector3())); at(RISE, () => { if (st.sub && st.sub.kind === 'finger') wispTo(restOf(st.stop), 0.6, 0.15); }); }
   }
   // a game's three exercises: in Chapter 1 any of the unit's notes; later, two new notes and one from earlier units
   function noteSeq(n) {
@@ -960,10 +975,10 @@ function createGame(E) {
   }
   function anySeq(n, p) { let out = []; while (out.length < n) out = out.concat(shuffle(p)); out = out.slice(0, n); for (let k = 1; k < out.length; k++) if (out[k].name === out[k - 1].name) { const j = (k + 1) % out.length; [out[k], out[j]] = [out[j], out[k]]; } return out; }
   function newFinger() {
-    const s = st.sub, n = s.seq[st.q]; s.n = n; s.locked = false; if (showOctave(n) && st.inst.family === 'bells') buildKeys();
+    const s = st.sub, n = s.seq[st.q]; s.n = n; s.locked = false;
     clear(R2.noteG); s.nm = writeNote(R2.noteG, R2.sf, st.inst.clef, n, NOTE_SU, 'w');
     R2.gems.forEach((g) => { g.on = g.want = false; tintTo(g.pearl, C.lit); set(g.pearl, 0); });
-    say(STRINGS() ? `Which string and finger play ${sci(n)}? Touch its spot on the fingerboard, then Check.` : `Show the fingering for ${sci(n)}: touch each gem you would press${R2.layout.note ? '. ' + R2.layout.note : ''}`);
+    say(STRINGS() ? `Which string and finger play ${sci(n)}? Touch its spot on the fingerboard, then Check.` : R2.layout.name === 'bells' ? `Which bar plays ${sci(n)}? Touch it, then Check.` : `Show the fingering for ${sci(n)}: touch each gem you would press${R2.layout.note ? '. ' + R2.layout.note : ''}`);
   }
   function touchGem(idx) {
     const s = st.sub; if (!s || s.kind !== 'finger' || s.locked) return;
@@ -971,7 +986,7 @@ function createGame(E) {
     if (L.multi) g.on = !g.on; else R2.gems.forEach((o) => { o.on = o === g ? !o.on : false; });
     R2.gems.forEach((o) => set(o.pearl, o.on ? 1 : 0));
     // the wisp goes to the gem; the little dragon is too big for that, so it hovers beside the instrument
-    wispTo(CLAYED ? (L.lying ? world(R2.keysG, g.gd.x, 0.75, 0.3) : world(R2.keysG, 1.5, g.gd.y, 0.3)) : world(g.k, g.gd.w / 2 + 0.05, g.gd.h / 2 + 0.05, 0.25), 0.22, 0.08);
+    wispTo(CLAYED ? (L.name === 'bells' ? restOf(st.stop) : L.lying ? world(R2.keysG, g.gd.x, 0.75, 0.3) : world(R2.keysG, 1.5, g.gd.y, 0.3)) : world(g.k, g.gd.w / 2 + 0.05, g.gd.h / 2 + 0.05, 0.25), 0.22, 0.08);
     if (STRINGS()) { audio(); if (g.on) snd.pluck(concert({ midi: openOf()[g.gd.s].midi + g.gd.off }), 0.5, 0.12); } else snd.chime(['D6', 'F6', 'G6', 'Bb6', 'C6', 'Eb6', 'A5'][idx % 7], 0.1);
   }
   // which gems the fingering v presses
@@ -988,7 +1003,7 @@ function createGame(E) {
     tintTo(s.nm.userData.mat, ok ? C.lit : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
     snd.horn(concert(s.n)); ok ? snd.right() : snd.wrong();
     if (STRINGS()) { const where = spotsFor(s.n).map(spotName).join(' or '); say(ok ? `Correct: ${where}.` : `Not quite. ${sci(s.n)} is ${where}: the green gem${want.filter(Boolean).length > 1 ? 's' : ''}.`, ok ? 'good' : 'bad'); }
-    else say(ok ? (hit ? 'Correct: that is another fingering for this note.' : 'Correct fingering!') : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
+    else say(ok ? (hit ? (R2.layout.name === 'bells' ? `Correct: that bar plays ${sci(s.n)} too.` : 'Correct: that is another fingering for this note.') : 'Correct fingering!') : R2.layout.name === 'bells' ? `Not quite. The green bar plays ${sci(s.n)}.` : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
     s.waitNext = true; at(ok ? 1.3 : 2.6, () => { if (st.sub === s && s.waitNext) nextFinger(); });
   }
   function nextFinger() { const s = st.sub; if (!s || !s.waitNext) return; s.waitNext = false; finishStop(); }

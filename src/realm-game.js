@@ -528,7 +528,7 @@
         const plText = group(pl);
         const flames = [0.75, 1.95].map((x) => { add(low, new THREE.CylinderGeometry(0.2, 0.09, 0.3, 7), M.gold, x, DAIS + 0.3, 0.8); add(low, new THREE.CylinderGeometry(0.05, 0.11, 0.18, 6), M.stoneDark, x, DAIS + 0.09, 0.8); return add(low, CONE7, M_WARM, x, DAIS + 0.62, 0.8, { cast: false }); });
         anims.push((t) => flames.forEach((f, k) => { const fl = 1 + 0.12 * Math.sin(t * 17 + k * 2) * Math.sin(t * 7.1 + k); f.scale.set(0.13 * fl, 0.36 * (2 - fl), 0.13 * fl); f.rotation.y = t * 3 + k; }));
-        Object.assign(R2, { face, sf, clefG: group(face), noteG: group(face), keysG: group(g), nameG: group(face), low, lowPl, plText, gems: [] });
+        Object.assign(R2, { face, sf, foot: [-1, 1].map((e) => new THREE.Vector3(e * PW / 2, PY - PH / 2, 0.03)), clefG: group(face), noteG: group(face), keysG: group(g), nameG: group(face), low, lowPl, plText, gems: [] });
         restLocal[1] = [-2.0, PY + 1.35, 1.0];
       }
 
@@ -857,7 +857,7 @@
       const WS = { pos: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t0: -9, dur: 0.3, lift: 0.25, free: false, hist: [] };
       let DRG = null;
       const wispTo = (v, dur = 0.32, lift = 0.25) => { WS.from.copy(WS.pos); WS.to.copy(v); WS.t0 = G.t; WS.dur = dur; WS.lift = lift; WS.free = true; if (DRG) DRG.go(v, dur, lift); };
-      const restOf = (i) => isl[i].g.localToWorld(new THREE.Vector3(...restLocal[isl[i].game]));
+      const restOf = (i) => (isl[i].game === 1 && R2.rest && R2.rest(i)) || isl[i].g.localToWorld(new THREE.Vector3(...restLocal[isl[i].game]));
       // the climb to island j: the dragon hops there over the stones (returns when each hop lands, in seconds from now); the wisp flies
       const hopTo = (j, dur) => { wispTo(restOf(j), dur, 2.2); return DRG ? DRG.hop(j, dur) : []; };
       // a point between A and B round the landmark (angle, radius and height each in step), so long flights curve with the stair

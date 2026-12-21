@@ -4,6 +4,7 @@
 .dev output { color: var(--muted); font-size: 14px; }
 .dev output.bad { color: #ffb4a2; }
 .stage, .bar { width: min(100%, calc((100vh - 142px) * 16 / 9)); }
+@media (max-height: 500px) and (orientation: landscape) { .page .bar.dev, .page .bar ~ .bar { display: none; } }   /* (no room for these on a phone held sideways) */
 </style>
 <script>
 // LINK.api() supplies BACKEND from src/config.js. student is the chosen test student as the backend lists them
