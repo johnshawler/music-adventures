@@ -1007,8 +1007,6 @@ function createGame(E) {
 
   // ---------------------------------------------------------------- 3. Write Notes
   const GOAL_SU = 7.4;
-  // when the chapter's notes hold this name in more than one octave, say which: "low A♭", "middle E", "high A♭"
-  const which = (n) => { const same = pool().filter((m) => pretty(m) === pretty(n)).map((m) => m.midi).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b); if (same.length < 2) return ''; const i = same.indexOf(n.midi); return (i === 0 ? 'low' : i === same.length - 1 ? 'high' : 'middle') + ' '; };
   // the book's right page, as the staff may fill it (face coordinates); notes can be written from a space below the instrument's
   // lowest note to a space above its highest (and at least from the middle line's octave below to its octave above)
   const WRITE_WIN = [-0.98, 0.98];
@@ -1020,7 +1018,8 @@ function createGame(E) {
   function newWrite() {
     const s = st.sub, n = s.seq[st.q]; s.n = n; s.p = null; s.acc = 0; s.tries = 0; s.locked = false; s.drag = null;
     // the note asked for, with its octave, stays on the book's left page until the island is done (the words below come and go)
-    const w = which(n); clear(R3.askG); text(R3.askG, w + sci(n), -1.245, 0.18, 0.004, { height: w ? 0.4 : 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
+    // the note's name with its octave number ("C6"); no "low"/"middle"/"high" in front, so it never reads as "middle C"
+    clear(R3.askG); text(R3.askG, sci(n), -1.245, 0.18, 0.004, { height: 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
     R3.seals.forEach((sg) => { tintTo(sg.userData.mat, '#ffd27a'); set(sg.userData.mat, 0); }); R3.qPath = null; R3.ring = null; R3.inkAt = -1; R3.stampAt = -1;
     drawWritten(); say(`Write ${sci(n)}: drag the whole note from its tray onto the staff, and the quill writes it. The gold arrows below the book move it one line or space. Use a signet ring to stamp a flat or sharp.`);
   }
@@ -1110,7 +1109,7 @@ function createGame(E) {
     const here = fromStep(Math.round(s.p * 2) + BOTTOM[st.inst.clef]);
     if (!ok && s.p !== goal && here.letter === n.letter && s.acc === n.acc) {
       snd.play('paper', { gain: 0.5, dur: 0.2 });
-      say(`Right note, wrong octave: write the ${which(n)}${sci(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
+      say(`Right note, wrong octave: write the ${sci(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
       return;
     }
     if (ok) {
