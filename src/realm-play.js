@@ -997,7 +997,7 @@ function createGame(E) {
     const want = STRINGS() ? R2.gems.map((_, i) => sets.some((w) => w[i])) : sets[ok ? hit : 0];
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0);
     R2.gems.forEach((g, i) => { g.want = want[i]; if (want[i]) { tintTo(g.pearl, C.good); set(g.pearl, 1); } else if (g.on) { tintTo(g.pearl, C.bad); set(g.pearl, 1); } });
-    tintTo(s.nm.userData.mat, ok ? C.lit : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
+    tintTo(s.nm.userData.mat, ok ? C.good : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
     snd.horn(concert(s.n)); ok ? snd.right() : snd.wrong();
     if (STRINGS()) { const where = spotsFor(s.n).map(spotName).join(' or '); say(ok ? `Correct: ${where}.` : `Not quite. ${sci(s.n)} is ${where}: the green gem${want.filter(Boolean).length > 1 ? 's' : ''}.`, ok ? 'good' : 'bad'); }
     else say(ok ? (hit ? (R2.layout.name === 'bells' ? `Correct: that bar plays ${sci(s.n)} too.` : 'Correct: that is another fingering for this note.') : 'Correct fingering!') : R2.layout.name === 'bells' ? `Not quite. The green bar plays ${sci(s.n)}.` : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
@@ -1258,7 +1258,7 @@ function createGame(E) {
     s.opts = shuffle([ti, ...shuffle(all.filter((j) => j !== ti)).slice(0, tiles.length - 1)]);
     // fewer terms than cards: the spare cards stay hidden (they come back for the ending)
     tiles.forEach((tb, k) => { tb.visible = k < s.opts.length; setLabel(tb, k < s.opts.length ? TERMS[s.opts[k]] : ''); tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); });
-    say(`Name the glowing symbol (keys 1 to ${s.opts.length}).`);
+    say('Name the Orange Term or Symbol.');
   }
   function pickCard(k) {
     const s = st.sub; if (!s || s.kind !== 'terms' || s.locked || k >= s.opts.length) return;
