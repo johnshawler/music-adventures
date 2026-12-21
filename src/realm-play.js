@@ -1192,7 +1192,7 @@ function createGame(E) {
     const N = (n) => parseNote(n);
     const clefOf = term === 'Bass clef' ? 'bass' : 'treble';
     if (term !== 'Treble clef' && term !== 'Bass clef' && term !== 'Alto clef') putClef(sf, 'treble', dyn, ink);
-    const LIT = (o) => Object.assign({ color: '#d9560a', glow: 0.9 }, o);
+    const LIT = (o) => Object.assign({ color: '#d24a00', glow: 0.25 }, o);   // (orange like the symbols: more glow turns words pink by day, none makes them brown at night)
     const ctxNotes = (list) => list.forEach(([n, su, kind]) => writeNote(dyn, sf, 'treble', N(n), su, kind, ink));
     switch (term) {
       case 'Treble clef': putClef(sf, 'treble', dyn, hl); ctxNotes([['G4', 9, 'q'], ['B4', 12.5, 'h'], ['D5', 16, 'h']]); break;
@@ -1202,7 +1202,7 @@ function createGame(E) {
       case 'Bar line': ctxNotes([['G4', 7, 'h'], ['B4', 10.2, 'h'], ['A4', 16, 'w']]); sf.put('barline', 13, 0, hl, dyn); break;
       case 'Double bar line': ctxNotes([['G4', 8, 'h'], ['B4', 12, 'h'], ['G4', 16, 'h']]); sf.put('barline', 19.9, 0, hl, dyn); sf.put('thick', 20.6, 0, hl, dyn); break;
       case 'Measure': { sf.put('barline', 6.5, 0, ink, dyn); sf.put('barline', 16.5, 0, ink, dyn); ctxNotes([['G4', 9.2, 'h'], ['B4', 13.6, 'h']]);
-        const m = glowing(C.lit, 0.6, { rest: 0.2, glow: C.lit, to: C.lit, tint: 1 }); m.transparent = true; m.opacity = 0.35; m.depthWrite = false; R5.hlMats.push(m); add(dyn, box(10 * U, 4 * U + 0.14, 0.004), m, sf.X(11.5), sf.Y(2), 0.001, { cast: false }); R5.hlMats.shift(); break; }
+        const m = glowing('#f58a00', 0.25, { glow: '#f58a00', to: '#f58a00', tint: 1 }); m.transparent = true; m.opacity = 0.92; m.depthWrite = false; R5.hlMats.push(m); add(dyn, box(10 * U, 4 * U + 0.14, 0.004), m, sf.X(11.5), sf.Y(2), 0.001, { cast: false }); R5.hlMats.shift(); break; }
       case 'Repeat sign': ctxNotes([['G4', 8, 'h'], ['B4', 12, 'h'], ['D5', 15.5, 'q']]); sf.put('dots', 18.9, 0, hl, dyn); sf.put('barline', 19.7, 0, hl, dyn); sf.put('thick', 20.4, 0, hl, dyn); break;
       case 'Time signature': sf.put('four', 3.8, 2, hl, dyn); sf.put('four', 3.8, 0, hl, dyn); ctxNotes([['G4', 9, 'h'], ['B4', 13, 'h']]); sf.put('barline', 17, 0, ink, dyn); break;
       case 'Whole note': writeNote(dyn, sf, 'treble', N('G4'), 11.5, 'w', hl); break;
