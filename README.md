@@ -14,7 +14,7 @@ A playable game grown from the High Fantasy *Band Essentials* motion graphic. Ea
 
 The site opens on a map of the realm: pick a landmark to climb its chapter, or open one directly with `?ch=<n>`. The Map button in the bar goes back to the map. Every chapter is open from the start, and the map shows your best result in each for the chosen instrument.
 
-For testing, add `&skip=1` to the address (for example `?courseid=1&ch=12&skip=1`). Every island's dot can then be touched to go straight to it, even one not reached yet, and the `[` and `]` keys (or a swipe) go back or forward one island. The corner shows "skip on". Without it, only islands already reached can be revisited.
+For testing, skipping is on for now (take it out before the game moves to its final home): every island's dot can be touched to go straight to it, even one not reached yet, and the `[` and `]` keys (or a swipe) go back or forward one island. The corner shows "skip on". Add `&skip=0` to the address to play as students will, where only islands already reached can be revisited.
 
 | Chapter | Unit | Landmark | New in this unit |
 | --- | --- | --- | --- |

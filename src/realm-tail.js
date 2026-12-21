@@ -92,7 +92,7 @@ if (!MAP) try {
   requestAnimationFrame(loop);
 
   const at = (e) => { const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; return [u * S.W, v * S.H, new THREE.Vector2(u * 2 - 1, -(v * 2 - 1))]; };
-  // a quick sideways swipe with a finger: to the right goes back an island, to the left forward again (up to the furthest reached, or any island with ?skip=1)
+  // a quick sideways swipe with a finger: to the right goes back an island, to the left forward again (up to the furthest reached, or any island while skip is on)
   let sw = null;
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); canvas.focus(); try { canvas.setPointerCapture(e.pointerId); } catch (err) {} sw = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, t: performance.now() }; GAME.pointer('down', ...at(e), e.timeStamp); });
   const swiped = (e) => {

@@ -534,8 +534,9 @@ function createGame(E) {
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
-  // For testing, ?skip=1 lets every dot (and swipes, and the [ and ] keys) go to any island, including ones not reached yet.
-  const SKIP = params.has('skip') && params.get('skip') !== '0';
+  // For testing (on for now; take it out before the game moves to its final home): every dot, swipe and the [ and ] keys
+  // can go to any island, including ones not reached yet. ?skip=0 turns it off, to play as students will.
+  const SKIP = params.get('skip') !== '0';
   const canJump = (k) => G.mode === 'play' && !st.fly && k >= 0 && k <= (SKIP ? NS - 1 : st.reach) && k !== st.stop && !(st.sub && st.sub.drag);
   function jumpTo(k) {
     if (!canJump(k)) return false;
