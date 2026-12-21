@@ -5576,7 +5576,7 @@ function makeCharts(THREE) {
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
-  const VERSION = 49; // shown top left; add one for every release to the public site
+  const VERSION = 50; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
   const TITLE = 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
@@ -7176,8 +7176,9 @@ function createGame(E) {
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
-  // For testing, ?skip=1 lets every dot (and swipes, and the [ and ] keys) go to any island, including ones not reached yet.
-  const SKIP = params.has('skip') && params.get('skip') !== '0';
+  // For testing (on for now; take it out before the game moves to its final home): every dot, swipe and the [ and ] keys
+  // can go to any island, including ones not reached yet. ?skip=0 turns it off, to play as students will.
+  const SKIP = params.get('skip') !== '0';
   const canJump = (k) => G.mode === 'play' && !st.fly && k >= 0 && k <= (SKIP ? NS - 1 : st.reach) && k !== st.stop && !(st.sub && st.sub.drag);
   function jumpTo(k) {
     if (!canJump(k)) return false;
@@ -7649,8 +7650,6 @@ function createGame(E) {
 
   // ---------------------------------------------------------------- 3. Write Notes
   const GOAL_SU = 7.4;
-  // when the chapter's notes hold this name in more than one octave, say which: "low A♭", "middle E", "high A♭"
-  const which = (n) => { const same = pool().filter((m) => pretty(m) === pretty(n)).map((m) => m.midi).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b); if (same.length < 2) return ''; const i = same.indexOf(n.midi); return (i === 0 ? 'low' : i === same.length - 1 ? 'high' : 'middle') + ' '; };
   // the book's right page, as the staff may fill it (face coordinates); notes can be written from a space below the instrument's
   // lowest note to a space above its highest (and at least from the middle line's octave below to its octave above)
   const WRITE_WIN = [-0.98, 0.98];
@@ -7662,7 +7661,8 @@ function createGame(E) {
   function newWrite() {
     const s = st.sub, n = s.seq[st.q]; s.n = n; s.p = null; s.acc = 0; s.tries = 0; s.locked = false; s.drag = null;
     // the note asked for, with its octave, stays on the book's left page until the island is done (the words below come and go)
-    const w = which(n); clear(R3.askG); text(R3.askG, w + sci(n), -1.245, 0.18, 0.004, { height: w ? 0.4 : 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
+    // the note's name with its octave number ("C6"); no "low"/"middle"/"high" in front, so it never reads as "middle C"
+    clear(R3.askG); text(R3.askG, sci(n), -1.245, 0.18, 0.004, { height: 0.56, face: CINZEL_B, color: C.ember, maxW: 2.0 });
     R3.seals.forEach((sg) => { tintTo(sg.userData.mat, '#ffd27a'); set(sg.userData.mat, 0); }); R3.qPath = null; R3.ring = null; R3.inkAt = -1; R3.stampAt = -1;
     drawWritten(); say(`Write ${sci(n)}: drag the whole note from its tray onto the staff, and the quill writes it. The gold arrows below the book move it one line or space. Use a signet ring to stamp a flat or sharp.`);
   }
@@ -7752,7 +7752,7 @@ function createGame(E) {
     const here = fromStep(Math.round(s.p * 2) + BOTTOM[st.inst.clef]);
     if (!ok && s.p !== goal && here.letter === n.letter && s.acc === n.acc) {
       snd.play('paper', { gain: 0.5, dur: 0.2 });
-      say(`Right note, wrong octave: write the ${which(n)}${sci(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
+      say(`Right note, wrong octave: write the ${sci(n)} ${s.p < goal ? 'higher' : 'lower'} on the staff. That does not count against you, so try again.`);
       return;
     }
     if (ok) {
@@ -8494,7 +8494,7 @@ if (!MAP) try {
   requestAnimationFrame(loop);
 
   const at = (e) => { const r = canvas.getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height; return [u * S.W, v * S.H, new THREE.Vector2(u * 2 - 1, -(v * 2 - 1))]; };
-  // a quick sideways swipe with a finger: to the right goes back an island, to the left forward again (up to the furthest reached, or any island with ?skip=1)
+  // a quick sideways swipe with a finger: to the right goes back an island, to the left forward again (up to the furthest reached, or any island while skip is on)
   let sw = null;
   canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); canvas.focus(); try { canvas.setPointerCapture(e.pointerId); } catch (err) {} sw = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY, t: performance.now() }; GAME.pointer('down', ...at(e), e.timeStamp); });
   const swiped = (e) => {
