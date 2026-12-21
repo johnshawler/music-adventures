@@ -1343,11 +1343,11 @@ function createGame(E) {
     for (let i = 0; i < 40; i++) { const t = shuffle([...hits, ...rest]), d = t.reduce((q, n, j) => q + (j ? Math.abs(n.step - t[j - 1].step) : 0), 0); if (d < least) { least = d; best = t; } }
     let i = 0; return bars.map((b) => [...b].map((kind) => Object.assign({}, best[i++], { kind })));
   }
-  // Scored as Read Rhythms is, note by note but with no clock: the affected notes found, out of all of them; a wrong pick counts like an
-  // extra tap, one more in the total. With nothing affected, choosing nothing is right.
+  // Every note counts, right when it is marked and affected, or left alone and not affected. So the total is never zero, even under a
+  // signature with no sharps or flats, where leaving every note alone is right
   function sigScore(notes) {
-    const N = notes.filter((o) => o.n.hit).length, hits = notes.filter((o) => o.n.hit && o.on).length, extra = notes.filter((o) => !o.n.hit && o.on).length;
-    return { N, hits, extra, ok: hits === N && !extra, c: N + extra ? hits / (N + extra) : 1 };
+    const N = notes.length, right = notes.filter((o) => !!o.on === !!o.n.hit).length;
+    return { N, right, ok: right === N, c: right / N };
   }
   function setupKeys() { st.sub = { kind: 'keys', seq: st.seqs.keys }; newKey(); }
   // the clef, the signature, 4/4 and the two bars, as large as the panel allows; returns the notes in order
@@ -1375,7 +1375,7 @@ function createGame(E) {
   }
   function newKey() {
     const s = st.sub, key = s.seq[st.q]; s.key = key; s.locked = false; set(R6.panelM, 0); set(R6.lockM, 0); s.notes = drawKey(key);
-    say('Touch every note the key signature changes, then press Check.');
+    say('Touch every note the key signature changes, then press Check. If none change, just press Check.');
   }
   function showSpot(k, hex) { const o = R6.spots[k]; o.mark.visible = !!hex; if (hex) { tintTo(o.mat, hex); set(o.mat, 1); } }
   function touchSigNote(k) {
@@ -1386,7 +1386,7 @@ function createGame(E) {
   function checkKeys() {
     const s = st.sub; if (!s || s.kind !== 'keys' || s.locked) return;
     s.locked = true; audio();
-    const { N, hits, extra, ok, c } = sigScore(s.notes);
+    const { N, right, ok, c } = sigScore(s.notes);
     // green: changed, and found; orange: changed, but missed; red: chosen, but not changed. Each has its name below the staff
     s.notes.forEach((o, k) => {
       const c = o.n.hit ? (o.on ? C.good : '#ff8a1f') : o.on ? C.bad : null; showSpot(k, c);
@@ -1397,7 +1397,7 @@ function createGame(E) {
       s.notes.forEach((o, i) => snd.chime(concert(o.n), 0.13, now() + 0.35 + i * 0.2));   // the two bars, as the signature makes them sound
     }
     st.stopRes[st.stop] = ok; mark(c); ok ? snd.right() : snd.wrong();
-    say(`${ok ? (N ? `Yes, all ${N} notes!` : 'Yes!') : `${N ? `${hits} of ${N} notes${extra ? `, ${extra} extra` : ''}.` : 'Not quite.'}`} ${sigWhy(s.key.sig)}`, ok ? 'good' : 'bad');
+    say(`${ok ? `Yes, all ${N} notes!` : `${right} of ${N} notes right.`} ${sigWhy(s.key.sig)}`, ok ? 'good' : 'bad');
     at(ok ? 2.4 : 4, () => finishStop());
   }
 

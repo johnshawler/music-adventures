@@ -38,12 +38,13 @@ for (const [name, letters] of Object.entries(CHANGED)) for (const clef of ['treb
 assert.equal(sigWhy(-2), 'Every B and E is flat, high or low.');
 assert.equal(sigWhy(1), 'Every F is sharp, high or low.');
 assert.equal(sigWhy(0), 'With no sharps or flats, no note changes.');
-// scored by the note, as Read Rhythms is: six notes of which three are affected
-const score = (hit, on) => { const r = sigScore([...hit].map((h, i) => ({ n: { hit: h === '1' }, on: on[i] === '1' }))); return [r.hits, r.N, r.extra, r.ok, +r.c.toFixed(3)]; };
-assert.deepEqual(score('110100', '110100'), [3, 3, 0, true, 1], '3 of 3');
-assert.deepEqual(score('110100', '110000'), [2, 3, 0, false, 0.667], 'one missed');
-assert.deepEqual(score('110100', '110110'), [3, 3, 1, false, 0.75], 'one wrong pick');
-assert.deepEqual(score('110100', '000000'), [0, 3, 0, false, 0]);
-assert.deepEqual(score('000000', '000000'), [0, 0, 0, true, 1], 'nothing affected, nothing chosen');
-assert.deepEqual(score('000000', '010000'), [0, 0, 1, false, 0]);
+// every note counts: marked if affected, left alone if not. Six notes of which three are affected
+const score = (hit, on) => { const r = sigScore([...hit].map((h, i) => ({ n: { hit: h === '1' }, on: on[i] === '1' }))); return [r.right, r.N, r.ok, +r.c.toFixed(3)]; };
+assert.deepEqual(score('110100', '110100'), [6, 6, true, 1], 'all found, the rest left alone');
+assert.deepEqual(score('110100', '110000'), [5, 6, false, 0.833], 'one missed');
+assert.deepEqual(score('110100', '110110'), [5, 6, false, 0.833], 'one wrong pick');
+assert.deepEqual(score('110100', '000000'), [3, 6, false, 0.5], 'nothing marked');
+assert.deepEqual(score('110100', '001011'), [0, 6, false, 0], 'every note wrong');
+assert.deepEqual(score('000000', '000000'), [6, 6, true, 1], 'none affected, none marked');
+assert.deepEqual(score('000000', '010000'), [5, 6, false, 0.833], 'none affected, one marked');
 console.log('Key signature tests passed');
