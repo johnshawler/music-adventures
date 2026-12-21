@@ -51,6 +51,8 @@ clang++ -std=c++17 -O2 -o /tmp/instruments modeling/instruments.cpp && /tmp/inst
 
 A key added to the editor must also be added to the model. Until it is, the game leaves out the variations that use it and says so on the browser's console.
 
+The bells show all 32 bars, F3 to C6, across the bottom of the picture, square to the camera (`placeBells` in `src/realm-play.js`). One bar is struck at a time. The default and any alternate count, in any octave. An alternate with several bars is left out, and a note whose default isn't one bar is not asked; the console says so.
+
 ## How it is built
 
 - `index.html` is the whole game: one page, three.js from jsDelivr, fonts from Google Fonts, sound synthesized in the browser.

@@ -228,13 +228,17 @@ static void bowed(double wide, vector<string> names, vector<string> labels, bool
   int row[] = {1, 25, 5, 9, 13, 17, 29, 21}, vi[] = {1, 0, 2, 3, 4, 5, 0, 6};
   for (int s = 0; s < 4; s++) { M->heads.push_back({names[s], {XS[s], 0.79}}); for (int o = 0; o < 8; o++) { int id = !viola ? row[o] + s : o == 1 ? 28 - s : o == 6 ? 32 - s : vi[o] + 6 * s; Key &k = add(id, XS[s], y(o), 0.17, 0.145, 0.16, {s ? "" : labels[o], -0.76, y(o)}); k.hw = 0.265; k.hh = 0.155; k.s = s; k.off = o; } }
 }
-// ---- bells: one octave, C to B, of bars on a frame; the black keys' bars in a row above. A bar's number here is its half step from C
+// ---- bells: all 32 bars, F3 to C6, on a frame; the black keys' bars in a row above. A key's number is its bar's in the fingering
+// editor: 0 is F sharp 3 and so on up to 30 for C6, and 31 the low F. The game makes the bars themselves, as large as the keys here,
+// because the whole bar lights up; this is their frame
 static void bells() {
-  const double ST = 0.84; slab(WOOD, {{-3.2, -0.8}, {3.15, -0.72}, {3.15, 0.66}, {-3.2, 0.74}}, -0.2, -0.07, 0.06); slab(RED, {{-3.05, -0.7}, {3.0, -0.63}, {3.0, 0.57}, {-3.05, 0.64}}, -0.1, -0.03, 0.03);
-  for (int e : {-1, 1}) { tube(BRIGHT, {{e * 3.12, 0.3, -0.12}, {e * 3.42, 0.22, -0.1}, {e * 3.42, -0.3, -0.1}, {e * 3.12, -0.38, -0.12}}, 0.06); }
-  const char *N[] = {"C", "", "D", "", "E", "F", "", "G", "", "A", "", "B"}; int n = -1;
-  for (int k = 0; k < 12; k++) { bool sh = !N[k][0]; if (!sh) n++; double x = (n - 3 + (sh ? 0.5 : 0)) * ST, h = (sh ? 0.54 : 0.72) - 0.1 * (x / ST + 3) / 6, y = sh ? 0.33 : -0.34; bar(sh ? BRIGHT : SILVER, x, y, 0.72, h, 0.0, 0.09, 0.03); for (int t : {-1, 1}) cup(BRASS, x + t * 0.27, y + h * 0.3, 0.07, 0.07, 0.08, 0.12);
-    Key &q = add(k, x, y + (sh ? 0 : 0.12), 0.28, 0.28, 0.13, {N[k], x, -0.57}); q.hw = ST * 0.97; q.hh = 0.62; }
+  const double ST = 0.385; slab(WOOD, {{-3.8, -0.53}, {3.8, -0.53}, {3.8, 0.53}, {-3.8, 0.53}}, -0.2, -0.07, 0.05); slab(RED, {{-3.72, -0.46}, {3.72, -0.46}, {3.72, 0.46}, {-3.72, 0.46}}, -0.1, -0.03, 0.03);
+  int n = -1;
+  for (int m = 53; m <= 84; m++) {
+    int c = m % 12; bool sh = c == 1 || c == 3 || c == 6 || c == 8 || c == 10; if (!sh) n++;
+    double x = (n - 9 + (sh ? 0.5 : 0)) * ST, h = (sh ? 0.42 : 0.5) - 0.06 * (n / 18.0), y = sh ? 0.235 : -0.235;
+    Key &q = add(m == 53 ? 31 : m - 54, x, y, 0.35, h, 0.04, {c ? "" : "C" + to_string(m / 12 - 1), x, -0.385}); q.hw = ST; q.hh = sh ? 0.48 : 0.5;
+  }
 }
 
 static string b64(const vector<uint8_t> &d) { static const char *A = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; string o; for (size_t i = 0; i < d.size(); i += 3) { uint32_t v = d[i] << 16 | (i + 1 < d.size() ? d[i + 1] << 8 : 0) | (i + 2 < d.size() ? d[i + 2] : 0); o += A[v >> 18]; o += A[v >> 12 & 63]; o += i + 1 < d.size() ? A[v >> 6 & 63] : '='; o += i + 2 < d.size() ? A[v & 63] : '='; } return o; }
@@ -242,7 +246,7 @@ int main() {
   vector<Model> all; all.reserve(40); const double S = 1.6, B = 0.82;   // (standing, as high as the picture has room for between its captions)
   start(all, "flute", 0.9, true); flute(); start(all, "clarinet", S); clarinet(); start(all, "sax", S); sax(); start(all, "oboe", S); oboe(); start(all, "bassoon", S); bassoon();
   start(all, "trumpet", 0.9, true); trumpet(); start(all, "euphonium", B); upright(1.15, 0.15, 0.62, false); start(all, "tuba", B); upright(1.3, 0.2, 0.78, true);
-  start(all, "horn", B); horn(false); start(all, "dhorn", B); horn(true); start(all, "trombone", B); trombone(); start(all, "bells", 0.8, true); bells(); start(all, "electricbass", S); electricbass();
+  start(all, "horn", B); horn(false); start(all, "dhorn", B); horn(true); start(all, "trombone", B); trombone(); start(all, "bells", 1, true); bells(); start(all, "electricbass", S); electricbass();
   vector<string> vl = {"Open", "Low 1", "1", "Low 2", "High 2", "3", "High 3", "4"}, cl = {"Open", "Low 1", "1", "2", "3", "4", "Mid 4", "High 4"}, db = {"Open", "Low 1", "1", "2", "4", "III 1", "III 2", "III 4"};
   start(all, "violin", S); bowed(0.95, {"G", "D", "A", "E"}, vl, false, false); start(all, "viola", S); bowed(1.0, {"C", "G", "D", "A"}, vl, true, false); start(all, "cello", S); bowed(1.05, {"C", "G", "D", "A"}, cl, false, false); start(all, "doublebass", S); bowed(1.08, {"E", "A", "D", "G"}, db, false, true);
   printf("// Made by modeling/instruments.cpp: change the models there and run it again (its first lines say how).\n// parts: [material, tag, corners (int16, 1/4000 of a unit), triangles (uint16)]; keys: the spots the player lights, by the backend's numbers\nconst INSTRUMENT_MODELS = {\n");
