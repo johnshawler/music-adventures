@@ -1528,7 +1528,7 @@ function createGame(E) {
         scroll(W / 2 - w / 2, H * 0.5, w, px * 3.4, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(t1, W / 2, H * 0.5 + px * 1.1); ctx.fillText(t2, W / 2, H * 0.5 + px * 2.35);
       } else {
         const px = H * 0.026; ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const sub = BK.noInst ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name + (GAMES[g].soon ? ' (coming soon)' : '')).join(' · ')}` : PLAYED.every((g) => GAMES[g].soon) ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name).join(', ')} · coming soon` : `${who}Level ${CH.n} · ${st.inst.name} · ${st.inst.review.length ? 'new notes' : 'notes'} ${freshPool().map(pretty).join(', ')}`;
+        const sub = BK.noInst ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name + (GAMES[g].soon ? ' (coming soon)' : '')).join(' · ')}` : PLAYED.every((g) => GAMES[g].soon) ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name).join(', ')} · coming soon` : `${who}Level ${CH.n} · ${st.inst.name}`;   // (no notes here: which ones a level has is the backend's to say, #31)
         const w = ctx.measureText(sub).width + px * 1.4, h = px * 1.6, x = (W - w) / 2, y = H * 0.62 - h / 2, r = h / 2;
         ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
         ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); ctx.fillStyle = '#ffe9bc';
