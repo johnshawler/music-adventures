@@ -13,11 +13,12 @@ const STAGES_MAX = 24;
 // game for are left out. The level is the test student's course's, or on a page without one this game's own course's. If
 // the backend fails or takes over 10 seconds, or the level offers no type the game can play, window.HOLD says why on the title
 // screen and the climb does not start: the game never makes up its own questions. A type whose game isn't built yet (soon: true
-// in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there.
+// in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there. A game with off: true is kept in
+// the code but gets no island. Both key games use read_keysigs until the backend sends keysig_effect, so only one can be on.
 const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols',
-  'key-signatures': 'read_keysigs', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees' };
+  'key-signatures': 'read_keysigs', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'read_keysigs' };
 async function playedGames(games) {
-  const all = games.map((_, i) => i), built = all.filter((i) => !games[i].soon);
+  const find = params.get('keys') === 'name' ? 'key-signatures' : null, all = games.map((_, i) => i).filter((i) => (find ? games[i].key !== find : !games[i].off)), built = all.filter((i) => !games[i].soon);
   if (!params.has('ch')) return built;
   let types = null;
   try { types = await Promise.race([LINK.levelTypes(), new Promise((r) => setTimeout(r, 10000))]); } catch (err) { console.error('Played games:', err); }

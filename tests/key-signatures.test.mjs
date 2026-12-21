@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(process.argv[2] || new URL('../src/realm-play.js', import.meta.url), 'utf8');
 const part = (from, to) => { const a = source.indexOf(from), b = source.indexOf(to, a); assert.ok(a >= 0 && b > a, `"${from}" has moved in src/realm-play.js: update this test`); return source.slice(a, b); };
-const { twoBars, sigWhy, BOTTOM } = new Function(`
+const { twoBars, sigWhy, sigScore, BOTTOM } = new Function(`
   const LET = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 ${part('  const parseNote =', '  const pOf =')}
 ${part('  const shuffle =', '\n')}
   const FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
 ${part('  const sigLetters =', '  function setupKeys()')}
-  return { twoBars, sigWhy, BOTTOM };`)();
+  return { twoBars, sigWhy, sigScore, BOTTOM };`)();
 
 // written out by hand, not worked out from the game's own list
 const CHANGED = { 0: '', 1: 'F', 2: 'FC', 3: 'FCG', 4: 'FCGD', 5: 'FCGDA', 6: 'FCGDAE', 7: 'FCGDAEB', '-1': 'B', '-2': 'BE', '-3': 'BEA', '-4': 'BEAD', '-5': 'BEADG', '-6': 'BEADGC', '-7': 'BEADGCF' };
@@ -38,4 +38,12 @@ for (const [name, letters] of Object.entries(CHANGED)) for (const clef of ['treb
 assert.equal(sigWhy(-2), 'Every B and E is flat, high or low.');
 assert.equal(sigWhy(1), 'Every F is sharp, high or low.');
 assert.equal(sigWhy(0), 'With no sharps or flats, no note changes.');
+// scored by the note, as Read Rhythms is: six notes of which three are affected
+const score = (hit, on) => { const r = sigScore([...hit].map((h, i) => ({ n: { hit: h === '1' }, on: on[i] === '1' }))); return [r.hits, r.N, r.extra, r.ok, +r.c.toFixed(3)]; };
+assert.deepEqual(score('110100', '110100'), [3, 3, 0, true, 1], '3 of 3');
+assert.deepEqual(score('110100', '110000'), [2, 3, 0, false, 0.667], 'one missed');
+assert.deepEqual(score('110100', '110110'), [3, 3, 1, false, 0.75], 'one wrong pick');
+assert.deepEqual(score('110100', '000000'), [0, 3, 0, false, 0]);
+assert.deepEqual(score('000000', '000000'), [0, 0, 0, true, 1], 'nothing affected, nothing chosen');
+assert.deepEqual(score('000000', '010000'), [0, 0, 1, false, 0]);
 console.log('Key signature tests passed');
