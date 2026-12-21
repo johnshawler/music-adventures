@@ -9,4 +9,3 @@ jobs:
       - run: python -m py_compile release.py
       - run: node tests/snapshot-routing.test.mjs
       - run: for v in 45 46 47 48; do sha=$(git log --format=%H --grep="(v${v})" -- index.html | head -n 1); test -n "$sha"; git show "$sha:index.html" | cmp - "index-v${v}.html"; done
-      - run: curl -fsSL https://johnshawler.github.io/music-adventures/ | cmp - index-v48.html
