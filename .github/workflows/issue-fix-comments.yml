@@ -1,0 +1,26 @@
+name: Comment on issue fixes
+on:
+  push:
+    branches: [main]
+permissions: {issues: write}
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comment on issue fixes
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          commits = json.load(open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8")).get("commits", [])
+          repo = os.environ["GITHUB_REPOSITORY"]
+          for commit in commits:
+              message = commit.get("message", "")
+              pattern = r"(?i)\b(?:fix(?:es|ed)?|resolv(?:e|es|ed)|clos(?:e|es|ed))\s*:?\s*#([1-9]\d*)\b"
+              for number in set(re.findall(pattern, message)):
+                  marker = f"<!-- issue-fix-commit:{commit['id']} -->"
+                  previous = subprocess.run(["gh", "api", "--paginate", f"repos/{repo}/issues/{number}/comments", "--jq", ".[].body"], check=True, capture_output=True, text=True).stdout
+                  if marker not in previous:
+                      body = f"{marker}\nFix committed: {commit['url']}\n\n{message}"
+                      subprocess.run(["gh", "api", f"repos/{repo}/issues/{number}/comments", "-f", f"body={body}"], check=True)
+          PY
