@@ -236,7 +236,7 @@ function createGame(E) {
     if (STUCK) return;
     window.HOLD = null;   // (what stopped the last instrument may not stop this one)
     if (!await loadFing(st.inst) || my !== BK.asks || STUCK) return;
-    const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
+    const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []), noChart = new Set();   // (noChart: notes sent whose fingerings the chart can't show)
     const instId = BK.noInst ? null : instIdOf(st.inst);
     if (!BK.noInst && instId == null) { holdOn(`The backend's instrument list has no ${st.inst.name}.`, 'Choose another instrument.'); return; }
     for (let tries = 0; tries < 3; tries++) {
@@ -248,10 +248,11 @@ function createGame(E) {
       if (my !== BK.asks) return;
       // never play another instrument's questions, and never change the instrument unasked
       if (instId && qs.instrument != null && +qs.instrument !== instId) { holdOn(`The backend sent questions for ${LINK.instKey(qs.instrument) || 'instrument ' + qs.instrument}, not ${st.inst.name}.`, 'Choose another instrument, or reload the page.'); return; }
-      KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); } }));
+      KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); else if (g === 1) { try { noChart.add(sci(noteOf(q.note))); } catch (e) { /* not a note: the question is at fault, not its fingering */ } } } }));
     }
     const short = PLAYED.filter((g) => lists[g].length < need(g));
-    if (short.length) { holdOn(`The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
+    if (short.length) { const no = [...noChart], why = short.includes(1) && no.length;   // (the backend did send these: its fingerings are the reason)
+      holdOn(why ? `The ${st.inst.name} chart can't show a fingering for ${no.slice(0, 4).join(', ')}${no.length > 4 ? ` and ${no.length - 4} more` : ''}.` : `The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
     BK.qs = lists;
     const asked = STAGES.filter((_, j) => asks(gameOf(j))).length;
     LINK.tell(!asked ? `Level ${CH.n}'s games are coming soon, so it has no questions yet.` : `All ${asked === NS ? NS : asked + ' playable'} islands have questions from the backend (level ${CH.n}${BK.noInst ? '' : ', ' + st.inst.name}).`);
@@ -876,10 +877,16 @@ function createGame(E) {
   }
   // the bells' bars are numbered from F♯3 in the backend, with the low F added later as the last
   const bellBit = (midi) => (midi === 53 ? 31 : midi >= 54 && midi <= 84 ? midi - 54 : -1);
+  // The backend alone says which bar plays a note, so a bar changed in the fingering editor counts as it is (#25). bellBar is the one bar
+  // a fingering names (its MIDI number), or -1 for none or several; bellOctave is the octave of note n's default bar, or null.
+  const bellBar = (v) => { const b = 31 - Math.clz32(v); return v && v === (1 << b) >>> 0 ? (b === 31 ? 53 : b + 54) : -1; };
+  const bellOctave = (n) => { const m = bellBar(fingOf(n)[0]); return m < 0 ? null : m - m % 12; };
   // the fingerings of note n that the instrument here can show. One that uses a key the model lacks (a key added in the editor but not
   // yet in modeling/instruments.cpp) is left out, with a note on the console; a note with none left is not asked
   function shownFing(n) {
-    if (st.inst.family === 'bells') return fingOf(n).filter((v) => bellBit(n.midi) >= 0 && v === (1 << bellBit(n.midi)) >>> 0);   // (only the note's own octave is shown)
+    // the bells show one octave and take one bar: an alternate in another octave or with several bars is left out, and a note whose
+    // default isn't one bar is not asked (an alternate must not pass for the default)
+    if (st.inst.family === 'bells') { const o = bellOctave(n); return fingOf(n).filter((v) => { const m = bellBar(v), ok = o != null && m >= 0 && m - m % 12 === o; if (!ok) console.warn(`${st.inst.name} ${n.name}: fingering ${v} left out (${o == null ? 'the default is not one bar' : m < 0 ? 'not one bar' : 'in another octave than the default'})`); return ok; }); }
     const ids = keysOf().map((k) => k.id);
     return fingOf(n).filter((v) => { const bad = ONE() ? (ids.includes(v) ? [] : [v]) : [...Array(32).keys()].filter((b) => (v >>> b) & 1 && !ids.includes(b)); if (bad.length) console.warn(`${st.inst.name} ${n.name}: the instrument has no key ${bad.join(', ')}`); return !bad.length; });
   }
@@ -889,8 +896,8 @@ function createGame(E) {
   const NOTE_SU = 8.2;
   const gemGeo = {}, made = {}, once = (id, f) => made[id] || (made[id] = f());   // (shapes made once and kept: clear() frees only the words)
   const GEM = (r) => gemGeo[r] || (gemGeo[r] = (() => { const g = new THREE.CylinderGeometry(r * 0.48, r * 0.8, 0.06, 8); g.rotateX(Math.PI / 2); return g; })());
-  // the bells show only the octave (C to B) the question's note is in; true when that is another one
-  const showOctave = (n) => { const o = n.midi - n.midi % 12, other = o !== R2.octave; R2.octave = o; return other; };
+  // the bells show only the octave (C to B) of the question's default bar; true when that is another one
+  const showOctave = (n) => { const o = (st.inst.family === 'bells' ? bellOctave(n) : null) ?? n.midi - n.midi % 12, other = o !== R2.octave; R2.octave = o; return other; };
   // a little wooden tag, so a key's name reads against any scenery
   function tag(kg, s, x, y, z) {
     const l = text(kg, s, x, y, z + 0.035, { height: 0.17, face: CINZEL_B, color: C.gilt });
