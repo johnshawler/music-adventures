@@ -12,10 +12,12 @@ export default {
     if (url.pathname === '/adventures') return Response.redirect(url.origin + '/adventures/' + url.search, 301);
     if (url.pathname === '/adventures/test' || url.pathname === '/adventures/test/') return Response.redirect(url.origin + '/adventures/' + url.search, 302);
     if (request.method !== 'GET' && request.method !== 'HEAD') return plain(405, 'Method not allowed', { allow: 'GET, HEAD' });
-    if (url.pathname !== '/adventures/' && url.pathname !== '/adventures/index.html') return plain(404, 'Not found');
+    const snapshot = /^\/adventures\/index-v[1-9]\d*\.html$/.test(url.pathname);
+    if (url.pathname !== '/adventures/' && url.pathname !== '/adventures/index.html' && !snapshot) return plain(404, 'Not found');
     const ask = new Headers(), since = request.headers.get('if-modified-since');
     if (since) ask.set('if-modified-since', since);
-    const upstream = await fetch(UPSTREAM, { headers: ask });
+    const upstream = await fetch(snapshot ? UPSTREAM + url.pathname.slice('/adventures/'.length) : UPSTREAM, { headers: ask });
+    if (snapshot && upstream.status === 404) return plain(404, 'Not found');
     if (upstream.status !== 200 && upstream.status !== 304) return plain(502, 'Music Adventures is not available right now.');
     const headers = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
     const made = upstream.headers.get('last-modified'); if (made) headers.set('last-modified', made);

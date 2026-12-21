@@ -55,6 +55,16 @@ def main():
     if not git('status', '--porcelain'):                       # (source may be pushed before a release, so the built page decides)
         sys.exit('Nothing has changed since the last release.')
     source = read(GAME); ver = int(VERSION.search(source).group(1)) + 1
+    page = fetch(LIVE[0])
+    match = VERSION.search(page)
+    if not match or int(match.group(1)) != ver - 1:
+        sys.exit('The published version does not match the source; snapshot not made.')
+    archive = os.path.join(HERE, f'index-v{ver - 1}.html')
+    if os.path.exists(archive) and read(archive) != page:
+        sys.exit(f'{archive} already exists with different content; refusing to overwrite.')
+    if not os.path.exists(archive):
+        with open(archive, 'w', encoding='utf-8', newline='') as f:
+            f.write(page)
     with open(GAME, 'w', encoding='utf-8') as f:
         f.write(VERSION.sub(f'const VERSION = {ver};', source, count=1))
     build()
