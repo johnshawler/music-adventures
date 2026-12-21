@@ -534,7 +534,9 @@ function createGame(E) {
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
-  const canJump = (k) => G.mode === 'play' && !st.fly && k >= 0 && k <= st.reach && k !== st.stop && !(st.sub && st.sub.drag);
+  // For testing, ?skip=1 lets every dot (and swipes, and the [ and ] keys) go to any island, including ones not reached yet.
+  const SKIP = params.has('skip') && params.get('skip') !== '0';
+  const canJump = (k) => G.mode === 'play' && !st.fly && k >= 0 && k <= (SKIP ? NS - 1 : st.reach) && k !== st.stop && !(st.sub && st.sub.drag);
   function jumpTo(k) {
     if (!canJump(k)) return false;
     const from = st.stop;
@@ -1423,6 +1425,7 @@ function createGame(E) {
     if (G.mode === 'title' && (k === 'Enter' || k === ' ')) { e.preventDefault(); begin(); return; }
     if (G.mode === 'summit' && (k === 'Enter' || k === ' ' || k === 'Escape')) { e.preventDefault(); G.summitAt = Math.min(G.summitAt, G.t - R1.sig.summit.dur * 0.88); st.events = st.events.filter((ev) => ev.fn !== endSummit); at(R1.sig.summit.dur * 0.12 + 0.05, endSummit); return; }
     if (G.mode !== 'play' || !s) return;
+    if (SKIP && (k === '[' || k === ']')) { e.preventDefault(); jumpTo(st.stop + (k === '[' ? -1 : 1)); return; }
     if (s.kind === 'rhythm') {
       if (k === ' ' || e.code === 'Space') { e.preventDefault(); if (s.phase === 'ready') runRhythm(true); else rhythmTap(e.timeStamp); }
       else if (k === 'Enter' && s.phase === 'result') { e.preventDefault(); nextRhythm(); }
@@ -1459,8 +1462,8 @@ function createGame(E) {
     // the HUD's colours: purple banners with gold lettering, or in the clay chapters slabs of navy clay with cream letters
     const HUD = CLAYED ? { btn: '#253677', hov: '#4467b8', act: '#de3a26', edge: '#f4ad08', lab: '#fff3dc', panel: 'rgba(20,32,80,0.38)', ver: 'rgba(20,32,80,0.7)' }
       : { btn: '#3a2070', hov: '#5a32a0', act: '#c9502a', edge: '#e8c060', lab: '#ffe2a0', panel: 'rgba(26,14,52,0.45)', ver: 'rgba(30,16,60,0.7)' };
-    ctx.lineWidth = H * 0.005; ctx.strokeStyle = HUD.ver; ctx.strokeText('v' + VERSION, H * 0.024, H * 0.019);
-    ctx.fillStyle = 'rgba(255,233,188,0.85)'; ctx.fillText('v' + VERSION, H * 0.024, H * 0.019);
+    ctx.lineWidth = H * 0.005; ctx.strokeStyle = HUD.ver; ctx.strokeText('v' + VERSION + (SKIP ? ' · skip on' : ''), H * 0.024, H * 0.019);
+    ctx.fillStyle = 'rgba(255,233,188,0.85)'; ctx.fillText('v' + VERSION + (SKIP ? ' · skip on' : ''), H * 0.024, H * 0.019);
     const who = LINK.student ? LINK.student.name + ' · ' : '';   // the student playing (a test student for now, src/dev-students.html)
     // a clay slab: a rounded pill pressed onto the card, its shadow below it, a darker lip along its bottom edge and the key
     // light catching its top (it covers the same ground as the banner, which has notched ends reaching h * 0.3 past x and w)
