@@ -910,7 +910,7 @@ function createGame(E) {
       L.moving(gd).forEach(([q, m]) => add(k, q, m, -gd.x, -gd.y, -gd.z));
       if (!bells) add(gem, once('rim' + r.toFixed(3), () => cylZ(r, 0.03, 12)), M.gold, 0, 0, -0.005, { cast: false });
       // (a bell has no gem: its whole bar lights up)
-      const pearl = bells ? glowing(gd.y > 0 ? '#ffdc8c' : '#dfe5f0', 0.1, { rough: 0.4, tint: 1 }) : glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true });
+      const pearl = bells ? glowing(gd.y > 0 ? '#17161b' : '#dfe5f0', 0.1, { rough: 0.4, tint: 1 }) : glowing(C.pearl, 0.25, { rough: 0.2, tint: 0.92, facet: true });
       if (bells) { gem.scale.set(1, 1, 1); add(gem, once('bar' + gd.h.toFixed(2), () => K.roundedBox(gd.w, gd.h, 0.08, 0.02, 1)), pearl, 0, 0, 0, { cast: false }); for (const t of [-1, 1]) add(gem, once('pin', () => cylZ(0.022, 0.02, 8)), M.gold, 0, t * gd.h * 0.38, 0.045, { cast: false }); }
       else add(gem, GEM(r), pearl, 0, 0, 0.035, { cast: false });
       pickable(add(kg, once('hit', () => box(1, 1, 0.1)), M.hit, gd.x, gd.y + gd.hy, gd.z + 0.06, { cast: false }), { kind: 'gem', idx }).scale.set(gd.hit[0], gd.hit[1], 1);
