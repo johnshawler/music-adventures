@@ -236,7 +236,7 @@ function createGame(E) {
     if (STUCK) return;
     window.HOLD = null;   // (what stopped the last instrument may not stop this one)
     if (!await loadFing(st.inst) || my !== BK.asks || STUCK) return;
-    const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []);
+    const need = (g) => (posOf(g) >= 0 && asks(g) ? roundsOf(g) : 0), lists = GAMES.map(() => []), noChart = new Set();   // (noChart: notes sent whose fingerings the chart can't show)
     const instId = BK.noInst ? null : instIdOf(st.inst);
     if (!BK.noInst && instId == null) { holdOn(`The backend's instrument list has no ${st.inst.name}.`, 'Choose another instrument.'); return; }
     for (let tries = 0; tries < 3; tries++) {
@@ -248,10 +248,11 @@ function createGame(E) {
       if (my !== BK.asks) return;
       // never play another instrument's questions, and never change the instrument unasked
       if (instId && qs.instrument != null && +qs.instrument !== instId) { holdOn(`The backend sent questions for ${LINK.instKey(qs.instrument) || 'instrument ' + qs.instrument}, not ${st.inst.name}.`, 'Choose another instrument, or reload the page.'); return; }
-      KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); } }));
+      KINDS.forEach((k, g) => qs.forEach((q) => { if (q && q.activity === k) { const v = shown(g, q); if (v != null) lists[g].push({ q, v }); else if (g === 1) { try { noChart.add(sci(noteOf(q.note))); } catch (e) { /* not a note: the question is at fault, not its fingering */ } } } }));
     }
     const short = PLAYED.filter((g) => lists[g].length < need(g));
-    if (short.length) { holdOn(`The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
+    if (short.length) { const no = [...noChart], why = short.includes(1) && no.length;   // (the backend did send these: its fingerings are the reason)
+      holdOn(why ? `The ${st.inst.name} chart can't show a fingering for ${no.slice(0, 4).join(', ')}${no.length > 4 ? ` and ${no.length - 4} more` : ''}.` : `The backend sent too few questions for level ${CH.n} on ${st.inst.name}.`, 'Short: ' + short.map((g) => `${GAMES[g].name} ${lists[g].length} of ${need(g)}`).join(', ')); return; }
     BK.qs = lists;
     const asked = STAGES.filter((_, j) => asks(gameOf(j))).length;
     LINK.tell(!asked ? `Level ${CH.n}'s games are coming soon, so it has no questions yet.` : `All ${asked === NS ? NS : asked + ' playable'} islands have questions from the backend (level ${CH.n}${BK.noInst ? '' : ', ' + st.inst.name}).`);
