@@ -24,7 +24,7 @@
     { key: 'write-notes', name: 'Write Notes', line: 'Drag notes to the correct spot on the staff', rounds: 5 },
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
-    { key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    { key: 'key-signatures', name: 'Key Signatures', line: 'Find every note the key signature changes', rounds: 3 },
     { key: 'read-solfege', name: 'Read Solfege', line: 'Name the syllable of the note on the staff', rounds: 3 },
     { key: 'read-intervals', name: 'Read Intervals', line: 'Name the distance between two notes', rounds: 3 },
     // not built yet: its islands have only a Coming soon sign (append new games; never reorder)
@@ -693,7 +693,7 @@
         restLocal[4] = [2.9, PY + 1.35, 1.1];
       }
 
-      // ---- 6. Key Signatures: a stone gate holds a staff with the signature; four golden keys hang below it
+      // ---- 6. Key Signatures: a stone gate holds a staff with the signature and two bars of notes to touch
       const R6 = {};
       if (KEYS) {
         const g = props[5];
@@ -701,22 +701,18 @@
         for (const sx of [-1, 1]) { add(g, box(0.62, 3.85, 0.7), M.stone, sx * (PW / 2 + 0.42), 1.925, -0.3); add(g, box(0.8, 0.3, 0.86), M.stoneDark, sx * (PW / 2 + 0.42), 3.95, -0.3); }
         add(g, box(PW + 1.7, 0.5, 0.5), M.stoneDark, 0, 3.7, -0.5);
         const arch = add(g, new THREE.TorusGeometry(PW / 2 + 0.1, 0.16, 6, 20, Math.PI), M.gold, 0, 3.35, -0.35); arch.scale.y = 0.18;
-        add(g, K.roundedBox(PW + 0.2, PH + 0.3, 0.12, 0.04, 2), M.stoneDark, 0, PY + 0.05, -0.12);
-        const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, PH + 0.1, 0.05, 0.04, 2), panelM, 0, PY + 0.05, 0);
-        const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.2);
-        const lock = group(g, 0, 0.7, 0.05); add(lock, K.roundedBox(0.9, 0.7, 0.12, 0.05, 2), M.gold); add(lock, cylZ(0.09, 0.14, 10), M.ink, 0, 0.08, 0.04); add(lock, box(0.08, 0.2, 0.14), M.ink, 0, -0.08, 0.04);
-        add(g, box(5.0, 0.07, 0.07), M.woodDark, 0, 2.12, 0.75);
-        const keys = [0, 1, 2, 3].map((k) => {
-          const kg = group(g, (k - 1.5) * 1.18, 2.1, 0.75), body = group(kg);
-          const km = glowing('#c9a040', 0.25, { metal: 0.9, rough: 0.35, tint: 0.85 });
-          add(body, new THREE.TorusGeometry(0.11, 0.035, 6, 14), km, 0, -0.12, 0); add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6), km, 0, -0.42, 0);
-          add(body, box(0.14, 0.07, 0.04), km, 0.07, -0.6, 0); add(body, box(0.1, 0.06, 0.04), km, 0.05, -0.5, 0);
-          const tm = glowing(C.parch, 0.2, { rough: 0.7, tint: 0.92 }), tag = add(body, K.roundedBox(0.98, 0.3, 0.03, 0.03, 2), tm, 0, -0.86, 0.02);
-          pickable(add(kg, box(1.05, 1.1, 0.3), M.hit, 0, -0.5, 0.05, { cast: false }), { kind: 'key', k });
-          kg.userData = { body, mat: km, tagMat: tm, labelG: group(body, 0, -0.86, 0.04), turnAt: -9, hitAt: -9 }; return kg;
+        const FH = 2.55, FY = 2.32;   // (the panel's height and middle: it reaches lower than the other games', for notes in two octaves and their names)
+        add(g, K.roundedBox(PW + 0.2, FH + 0.2, 0.12, 0.04, 2), M.stoneDark, 0, FY, -0.12);
+        const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, FH, 0.05, 0.04, 2), panelM, 0, FY, 0);
+        const face = group(g, 0, FY, 0.03), sf = staff(face, -2.2, 4.4, -0.35);
+        const lockM = glowing(C.gold, 0.2, { metal: 0.9, rough: 0.35, tint: 0.85 }), lock = group(g, 0, 0.62, 0.05);
+        add(lock, K.roundedBox(0.8, 0.6, 0.12, 0.05, 2), lockM); add(lock, cylZ(0.08, 0.14, 10), M.ink, 0, 0.07, 0.04); add(lock, box(0.07, 0.18, 0.14), M.ink, 0, -0.07, 0.04);
+        // a round mark behind each note, seen when it is chosen, and an unseen column over it to touch (realm-play.js, drawKey, places them)
+        const marks = group(face), spots = Array.from({ length: 8 }, (_, k) => {
+          const mat = glowing('#e0a526', 0.1, { rough: 0.6, tint: 1 }), mark = add(marks, cylZ(1, 0.006, 32), mat, 0, 0, 0, { cast: false }), hit = pickable(add(face, box(1, FH, 0.1), M.hit, 0, 0, 0.1, { cast: false }), { kind: 'signote', k });
+          mark.visible = hit.visible = false; return { mat, mark, hit };
         });
-        Object.assign(R6, { face, sf, dyn: group(face), keys, panelM, lock });
-        anims.push((t) => keys.forEach((kg, k) => { const u = kg.userData, sw = 0.06 * Math.sin(t * 1.3 + k), h = bump(t, u.hitAt, 0.4); kg.rotation.z = sw + 0.25 * h; u.body.rotation.y = u.turnAt < 0 ? 0 : K.seg(t, u.turnAt, u.turnAt + 0.5) * Math.PI / 2; }));
+        Object.assign(R6, { face, sf, dyn: group(face), panelM, lockM, marks, spots });
         restLocal[5] = [2.9, PY + 1.5, 1.1];
       }
 

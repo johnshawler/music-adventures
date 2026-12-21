@@ -434,7 +434,7 @@ function createGame(E) {
     if (g === 1) { R2.gems.forEach((o) => { o.on = o.want = false; tintTo(o.pearl, C.lit); set(o.pearl, 0); }); clear(R2.noteG); }
     if (g === 2) { clear(R3.noteG); clear(R3.accG); clear(R3.askG); R3.seals.forEach((sg) => set(sg.userData.mat, 0)); R3.qPath = null; R3.ring = null; R3.inkAt = -1; R3.stampAt = -1; R3.crisp = R3.dots = null; }
     if (g === 3) { clear(R4.noteG); R4.shields.forEach((q) => { tintTo(q.userData.mat, '#e05200'); set(q.userData.mat, 0); }); }
-    if (g === 5) { clear(R6.dyn); R6.keys.forEach((kg) => { const u = kg.userData; u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); }); set(R6.panelM, 0); }
+    if (g === 5) { clear(R6.dyn); R6.spots.forEach((o) => { o.mark.visible = o.hit.visible = false; }); set(R6.panelM, 0); set(R6.lockM, 0); }
     if (QUIZ[g]) { clear(QUIZ[g].dyn); QUIZ[g].cards.forEach((q) => { tintTo(q.userData.mat, C.lit); set(q.userData.mat, 0); }); }
     if (g === 4) { clear(R5.dyn); R5.hlMats = []; tiles.forEach((tb) => { tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); }); }
   }
@@ -460,7 +460,7 @@ function createGame(E) {
       ...(g === 2 ? [R3.clefG, R3.askG, R3.noteG, R3.accG] : []),
       ...(g === 3 ? [R4.clefG, R4.noteG, ...R4.shields.map((q) => q.userData.labelG)] : []),
       ...(g === 4 ? [R5.dyn, ...tiles.map((q) => q.userData.label)] : []),
-      ...(g === 5 ? [R6.dyn, ...R6.keys.map((q) => q.userData.labelG)] : []),
+      ...(g === 5 ? [R6.dyn, R6.marks] : []),
       ...(QUIZ[g] ? [QUIZ[g].dyn, ...QUIZ[g].cards.map((q) => q.userData.labelG)] : []),
     ]) : null;
     // Answer feedback materials are shared by the live prop. Give neutral pictures their own
@@ -470,7 +470,7 @@ function createGame(E) {
       ...(g === 2 ? R3.seals.map((q) => q.userData.mat) : []),
       ...(g === 3 ? R4.shields.map((q) => q.userData.mat) : []),
       ...(g === 4 ? tiles.map((q) => q.userData.mat) : []),
-      ...(g === 5 ? [R6.panelM, ...R6.keys.map((q) => q.userData.tagMat)] : []),
+      ...(g === 5 ? [R6.panelM, R6.lockM] : []),
     ]) : null;
     const neutralMaterials = new Map();
     const copy = (o) => {
@@ -1312,47 +1312,84 @@ function createGame(E) {
   // ---------------------------------------------------------------- a game not built yet: only its Coming soon sign (realm-game.js)
   function setupSoon() { st.sub = { kind: 'soon' }; say(`${GAMES[gameOf(st.stop)].name} is coming soon. Press Next island to climb on.`); }
 
-  // ---------------------------------------------------------------- 6. Key Signatures: name the key the signature shows
+  // ---------------------------------------------------------------- 6. Key Signatures: find the notes the signature changes
   // A question is { sig, mode, clef } from the backend: sig counts sharps (positive) or flats (negative), and mode says which of
   // the signature's two keys to name. Sharps join in the order F C G D A E B and flats in B E A D G C F.
   const FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'], KEYPOS = { treble: 0, alto: -0.5, bass: -1 };   // how far a clef's signature moves from the treble's
   const SHARP_AT = [4, 2.5, 4.5, 3, 1.5, 3.5, 2], FLAT_AT = [2, 3.5, 1.5, 3, 1, 2.5, 0.5];
-  const sigNotes = (n) => (n < 0 ? FIFTHS.slice().reverse() : FIFTHS).slice(0, Math.abs(n)).map((l) => l + (n < 0 ? '♭' : '♯'));
+  const sigNotes = (n) => sigLetters(n).map((l) => l + (n < 0 ? '♭' : '♯'));
   // the key's name: n fifths up from C major or A minor
   const keyName = (n, mode) => { const i = n + (mode === 'minor' ? 4 : 1), o = Math.floor(i / 7); return FIFTHS[i - 7 * o] + (o < 0 ? '♭' : o > 0 ? '♯' : ''); };
-  const keyWhy = (n, mode) => {
-    const l = sigNotes(n), c = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][l.length], name = `${keyName(n, mode)} ${mode}`;
-    return l.length ? `${c} ${n < 0 ? 'flat' : 'sharp'}${l.length > 1 ? 's' : ''}, ${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]}, is ${name}.` : `No sharps or flats is ${name}.`;
+  const sigLetters = (n) => (n < 0 ? FIFTHS.slice().reverse() : FIFTHS).slice(0, Math.abs(n));
+  const sigWhy = (n) => {
+    const l = sigLetters(n), list = l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0];
+    return l.length === 7 ? `Every note is ${n < 0 ? 'flat' : 'sharp'}.` : l.length ? `Every ${list} is ${n < 0 ? 'flat' : 'sharp'}, high or low.` : 'With no sharps or flats, no note changes.';
   };
+  // Two bars of 4/4 to read under the backend's signature. Only the signature comes with the question; which of these notes it changes
+  // follows from it (#32). The notes lie from a line below the staff to the space above the first line over it: 14 places in a row, so
+  // every letter has exactly two, an octave apart. At least one changed letter is always written in both.
+  const SIG_LO = -2, SIG_HI = 11;   // (in steps from the bottom line)
+  function twoBars(sig, clef) {
+    const ls = sigLetters(sig), k = ls.length, all = [], any = (a) => a[Math.floor(Math.random() * a.length)];
+    for (let i = SIG_LO; i <= SIG_HI; i++) { const n = fromStep(BOTTOM[clef] + i); all.push(ls.includes(n.letter) ? Object.assign(fromStep(n.step, Math.sign(sig)), { hit: true }) : n); }
+    const N = k <= 3 && Math.random() < 0.5 ? 7 : 6, THREES = ['qqh', 'hqq', 'qhq'], bars = shuffle(N === 7 ? ['qqqq', any(THREES)] : Math.random() < 0.6 ? [any(THREES), any(THREES)] : ['qqqq', 'hh']);
+    const a = k === 7 ? N : k === 6 ? N - 1 - Math.floor(Math.random() * 2) : Math.min(2 * k, 3 + Math.floor(Math.random() * (N - 4)));   // how many notes it changes: at least two are left as they are, unless it changes nearly every letter
+    const hits = shuffle(ls).flatMap((l) => shuffle(all.filter((n) => n.letter === l))).slice(0, a), rest = shuffle(all.filter((n) => !n.hit)).slice(0, N - hits.length);
+    // the smoothest of several orders, so it reads like a tune
+    let best = null, least = Infinity;
+    for (let i = 0; i < 40; i++) { const t = shuffle([...hits, ...rest]), d = t.reduce((q, n, j) => q + (j ? Math.abs(n.step - t[j - 1].step) : 0), 0); if (d < least) { least = d; best = t; } }
+    let i = 0; return bars.map((b) => [...b].map((kind) => Object.assign({}, best[i++], { kind })));
+  }
   function setupKeys() { st.sub = { kind: 'keys', seq: st.seqs.keys }; newKey(); }
+  // the clef, the signature, 4/4 and the two bars, as large as the panel allows; returns the notes in order
   function drawKey({ sig, clef }) {
-    clear(R6.dyn); putClef(R6.sf, clef, R6.dyn);
-    const hl = inkLit(), n = Math.abs(sig), x = 5.4 + Math.max(2, n) * 1.1;
-    for (let i = 0; i < n; i++) R6.sf.put(sig < 0 ? 'flat' : 'sharp', 4.5 + i * 1.1, (sig < 0 ? FLAT_AT : SHARP_AT)[i] + KEYPOS[clef], hl, R6.dyn);
-    R6.sf.put('four', x, 2, M.ink, R6.dyn); R6.sf.put('four', x, 0, M.ink, R6.dyn); R6.sf.put('barline', 21.2, 0, M.ink, R6.dyn);
+    clear(R6.dyn);
+    const sf = R6.sf, D = R6.dyn, n = Math.abs(sig), wid = { q: 2.1, h: 2.6 }, bars = twoBars(sig, clef), xT = n ? 4.9 + n * 1.1 : 4.1, x0 = xT + 1.7;
+    const need = x0 + bars.flat().reduce((q, m) => q + wid[m.kind], 0) + 1.3, len = sf.len / U, room = [-1.02, 1.2];
+    const lo = SIG_LO / 2 - 0.6, hi = SIG_HI / 2 + 0.6, k = Math.min(1, len / need, (room[1] - room[0]) / ((hi - lo) * U)); sf.fit(k, (room[0] + room[1]) / 2 - (lo + hi) / 2 * U * k);
+    const spare = (len / k - need) / bars.flat().length;
+    putClef(sf, clef, D);
+    for (let i = 0; i < n; i++) sf.put(sig < 0 ? 'flat' : 'sharp', 4.5 + i * 1.1, (sig < 0 ? FLAT_AT : SHARP_AT)[i] + KEYPOS[clef], M.ink, D);
+    sf.put('four', xT, 2, M.ink, D); sf.put('four', xT, 0, M.ink, D);
+    let x = x0; const out = [];
+    bars.forEach((bar, b) => {
+      if (b) { sf.put('barline', x, 0, M.ink, D); x += 0.3; }
+      bar.forEach((m) => {
+        const w = wid[m.kind] + spare, su = x + w / 2, o = R6.spots[out.length], g = writeNote(D, sf, clef, Object.assign({}, m, { acc: 0 }), su, m.kind);   // (written plain: the signature is what changes it)
+        o.mark.position.set(sf.X(su), sf.Y(pOf(m, clef)), 0); o.mark.scale.set(U * k * 1.02, U * k * 0.98, 1); o.mark.visible = false;
+        o.hit.position.x = sf.X(su); o.hit.scale.x = w * U * k; o.hit.visible = true; out.push({ n: m, g, x: sf.X(su), on: false }); x += w;
+      });
+    });
+    sf.put('barline', len / k - 0.75, 0, M.ink, D); sf.put('thick', len / k - 0.25, 0, M.ink, D);
+    R6.spots.slice(out.length).forEach((o) => { o.mark.visible = o.hit.visible = false; });
+    return out;
   }
   function newKey() {
-    const s = st.sub, key = s.seq[st.q]; s.key = key; s.locked = false; drawKey(key); set(R6.panelM, 0);
-    // the other keys have nearby signatures, all in the question's mode
-    const near = []; for (let k = key.sig - 3; k <= key.sig + 3; k++) if (k !== key.sig && Math.abs(k) <= 7) near.push(k);
-    s.opts = shuffle([key.sig, ...shuffle(near).slice(0, R6.keys.length - 1)]);
-    const n = s.opts.length;
-    R6.keys.forEach((kg, k) => { const u = kg.userData; kg.visible = k < n; kg.position.x = (k - (n - 1) / 2) * 1.18; clear(u.labelG); u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); if (k < n) text(u.labelG, `${keyName(s.opts[k], key.mode)} ${key.mode}`, 0, 0, 0.0, { height: 0.15, face: CINZEL, maxW: 0.86 }); });
-    say(`Which ${key.mode} key has this signature? Click its key (or press 1 to ${n}).`);
+    const s = st.sub, key = s.seq[st.q]; s.key = key; s.locked = false; set(R6.panelM, 0); set(R6.lockM, 0); s.notes = drawKey(key);
+    say('Touch every note the key signature changes, then press Check.');
   }
-  function pickKey(k) {
-    const s = st.sub; if (!s || s.kind !== 'keys' || s.locked || k >= s.opts.length) return;
+  function showSpot(k, hex) { const o = R6.spots[k]; o.mark.visible = !!hex; if (hex) { tintTo(o.mat, hex); set(o.mat, 1); } }
+  function touchSigNote(k) {
+    const s = st.sub; if (!s || s.kind !== 'keys' || s.locked || k >= s.notes.length) return;
+    audio(); const o = s.notes[k]; o.on = !o.on; showSpot(k, o.on ? '#ffc23a' : null);
+    snd.play('tock', { gain: 0.45, f: o.on ? 760 : 520 }); wispTo(world(R6.face, o.x, 1.05, 0.25), 0.25, 0.1);   // (over the note, not on it)
+  }
+  function checkKeys() {
+    const s = st.sub; if (!s || s.kind !== 'keys' || s.locked) return;
     s.locked = true; audio();
-    const { sig, mode, clef } = s.key, ok = s.opts[k] === sig, u = R6.keys[k].userData; u.hitAt = G.t; wispTo(world(R6.keys[k], 0, -0.7, 0.25), 0.25, 0.15);
-    snd.play('tock', { gain: 0.5, f: 520 }); tintTo(u.tagMat, ok ? C.good : C.bad); set(u.tagMat, 1);
+    const ok = s.notes.every((o) => o.on === !!o.n.hit), missed = s.notes.filter((o) => o.n.hit && !o.on).length;
+    // green: changed, and found; orange: changed, but missed; red: chosen, but not changed. Each has its name below the staff
+    s.notes.forEach((o, k) => {
+      const c = o.n.hit ? (o.on ? C.good : '#ff8a1f') : o.on ? C.bad : null; showSpot(k, c);
+      if (c) text(R6.dyn, pretty(o.n), o.x, -1.12, 0.004, { height: 0.2, face: CINZEL_B, color: o.n.hit ? (o.on ? '#187a45' : '#b04a00') : '#b01c34' });
+    });
     if (ok) {
-      u.turnAt = G.t + 0.15; tintTo(R6.panelM, C.good); snd.play('click', { gain: 0.6 }, now() + 0.4);
-      at(0.6, () => { set(R6.panelM, 0.6); const pc = (((sig * 7 + (mode === 'minor' ? 9 : 0)) % 12) + 12) % 12, t = { treble: 65, alto: 53, bass: 41 }[clef] + (pc + 7) % 12;   // the key's first three notes
-        [0, 2, mode === 'minor' ? 3 : 4].forEach((d, i) => snd.chime(concert({ midi: t + d }), 0.15, now() + i * 0.24)); });
-    } else { const cu = R6.keys[s.opts.indexOf(sig)].userData; tintTo(cu.tagMat, C.good); set(cu.tagMat, 1); }
+      tintTo(R6.panelM, C.good); set(R6.panelM, 0.3); tintTo(R6.lockM, C.good); set(R6.lockM, 1); snd.play('click', { gain: 0.6 }, now() + 0.3);
+      s.notes.forEach((o, i) => snd.chime(concert(o.n), 0.13, now() + 0.35 + i * 0.2));   // the two bars, as the signature makes them sound
+    }
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0); ok ? snd.right() : snd.wrong();
-    say(ok ? `Yes! ${keyWhy(sig, mode)}` : `Not quite. ${keyWhy(sig, mode)}`, ok ? 'good' : 'bad');
-    at(ok ? 1.8 : 2.6, () => finishStop());
+    say(`${ok ? 'Yes!' : missed ? `Not quite: orange notes were missed.` : 'Not quite.'} ${sigWhy(s.key.sig)}`, ok ? 'good' : 'bad');
+    at(ok ? 2.4 : 4, () => finishStop());
   }
 
   // ---------------------------------------------------------------- per frame
@@ -1417,7 +1454,7 @@ function createGame(E) {
     else if (p.kind === 'step') stepWrite(p.dir);
     else if (p.kind === 'shield') strike(p.k);
     else if (p.kind === 'card') pickCard(p.k);
-    else if (p.kind === 'key') pickKey(p.k);
+    else if (p.kind === 'signote') touchSigNote(p.k);
     else if (p.kind === 'quiz') pickQuiz(p.k);
   }
   function keydown(e) {
@@ -1437,7 +1474,7 @@ function createGame(E) {
     }
     else if (s.kind === 'read' && /^[1-3]$/.test(k)) strike(+k - 1);
     else if (s.kind === 'terms' && /^[1-8]$/.test(k)) pickCard(+k - 1);
-    else if (s.kind === 'keys' && /^[1-4]$/.test(k)) pickKey(+k - 1);
+    else if (s.kind === 'keys') { if (k === 'Enter') { e.preventDefault(); checkKeys(); } else if (/^[1-8]$/.test(k)) touchSigNote(+k - 1); }
     else if (s.kind === 'quiz' && /^[1-5]$/.test(k)) pickQuiz(+k - 1);
     else if (s.kind === 'soon' && k === 'Enter') { e.preventDefault(); finishStop(); }
   }
@@ -1576,6 +1613,8 @@ function createGame(E) {
           col(s.waitNext ? [{ label: 'Next', fn: nextFinger }, { label: 'Hear it', fn: () => snd.horn(concert(s.n)) }] : [{ label: 'Check', fn: checkFinger }, { label: 'Hear it', fn: () => { audio(); snd.horn(concert(s.n)); } }]);
         } else if (s && s.kind === 'write') {
           col([{ label: 'Check', fn: checkWrite, off: s.locked }]);
+        } else if (s && s.kind === 'keys') {
+          col([{ label: 'Check', fn: checkKeys, off: s.locked }]);
         } else if (s && s.kind === 'soon') {
           col([{ label: st.stop < NS - 1 ? 'Next island' : 'Finish', fn: finishStop }]);
         }
