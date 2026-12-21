@@ -237,7 +237,7 @@ static void bells() {
   for (int m = 53; m <= 84; m++) {
     int c = m % 12; bool sh = c == 1 || c == 3 || c == 6 || c == 8 || c == 10; if (!sh) n++;
     double x = (n - 9 + (sh ? 0.5 : 0)) * ST, h = (sh ? 0.42 : 0.5) - 0.06 * (n / 18.0), y = sh ? 0.235 : -0.235;
-    Key &q = add(m == 53 ? 31 : m - 54, x, y, 0.35, h, 0.04, {c ? "" : "C" + to_string(m / 12 - 1), x, -0.385}); q.hw = ST; q.hh = sh ? 0.48 : 0.5;
+    Key &q = add(m == 53 ? 31 : m - 54, x, y, 0.35, h, 0.04); q.hw = ST; q.hh = sh ? 0.48 : 0.5;
   }
 }
 

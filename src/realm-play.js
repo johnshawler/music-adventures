@@ -997,7 +997,7 @@ function createGame(E) {
     const want = STRINGS() ? R2.gems.map((_, i) => sets.some((w) => w[i])) : sets[ok ? hit : 0];
     st.stopRes[st.stop] = ok; mark(ok ? 1 : 0);
     R2.gems.forEach((g, i) => { g.want = want[i]; if (want[i]) { tintTo(g.pearl, C.good); set(g.pearl, 1); } else if (g.on) { tintTo(g.pearl, C.bad); set(g.pearl, 1); } });
-    tintTo(s.nm.userData.mat, ok ? C.lit : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
+    tintTo(s.nm.userData.mat, ok ? C.good : C.bad); set(s.nm.userData.mat, ok ? 1 : 0);
     snd.horn(concert(s.n)); ok ? snd.right() : snd.wrong();
     if (STRINGS()) { const where = spotsFor(s.n).map(spotName).join(' or '); say(ok ? `Correct: ${where}.` : `Not quite. ${sci(s.n)} is ${where}: the green gem${want.filter(Boolean).length > 1 ? 's' : ''}.`, ok ? 'good' : 'bad'); }
     else say(ok ? (hit ? (R2.layout.name === 'bells' ? `Correct: that bar plays ${sci(s.n)} too.` : 'Correct: that is another fingering for this note.') : 'Correct fingering!') : R2.layout.name === 'bells' ? `Not quite. The green bar plays ${sci(s.n)}.` : 'Not quite. The green gems show the fingering.', ok ? 'good' : 'bad');
@@ -1177,7 +1177,7 @@ function createGame(E) {
     wispTo(world(q, 0, 0.1, 0.15), 0.25, 0.25); q.userData.hitAt = G.t + 0.22;
     at(0.22, () => {
       snd.play('thud', { gain: 0.6, f: 140 }); kit && kit.tone(now(), { f: 1180, dur: 0.5, gain: 0.07, a: 0.001, verb: 0.4 }); snd.pluck(concert(s.n), 0.6, 0.2);
-      if (ok) { tintTo(q.userData.mat, C.good); set(q.userData.mat, 1); set(s.nm.userData.mat, 1); }
+      if (ok) { for (const m of [q.userData.mat, s.nm.userData.mat]) { tintTo(m, C.good); set(m, 1); } }
       else { tintTo(q.userData.mat, C.bad); set(q.userData.mat, 1); const cq = R4.shields[ci]; tintTo(cq.userData.mat, C.good); set(cq.userData.mat, 1); }
       st.stopRes[st.stop] = ok; mark(ok ? 1 : 0); ok ? snd.right() : snd.wrong();
       say(ok ? `Yes, ${sci(s.n)}.` : `That note is ${sci(s.n)}.`, ok ? 'good' : 'bad');
@@ -1192,7 +1192,7 @@ function createGame(E) {
     const N = (n) => parseNote(n);
     const clefOf = term === 'Bass clef' ? 'bass' : 'treble';
     if (term !== 'Treble clef' && term !== 'Bass clef' && term !== 'Alto clef') putClef(sf, 'treble', dyn, ink);
-    const LIT = (o) => Object.assign({ color: '#d9560a', glow: 0.9 }, o);
+    const LIT = (o) => Object.assign({ color: '#d24a00', glow: 0.25 }, o);   // (orange like the symbols: more glow turns words pink by day, none makes them brown at night)
     const ctxNotes = (list) => list.forEach(([n, su, kind]) => writeNote(dyn, sf, 'treble', N(n), su, kind, ink));
     switch (term) {
       case 'Treble clef': putClef(sf, 'treble', dyn, hl); ctxNotes([['G4', 9, 'q'], ['B4', 12.5, 'h'], ['D5', 16, 'h']]); break;
@@ -1202,7 +1202,7 @@ function createGame(E) {
       case 'Bar line': ctxNotes([['G4', 7, 'h'], ['B4', 10.2, 'h'], ['A4', 16, 'w']]); sf.put('barline', 13, 0, hl, dyn); break;
       case 'Double bar line': ctxNotes([['G4', 8, 'h'], ['B4', 12, 'h'], ['G4', 16, 'h']]); sf.put('barline', 19.9, 0, hl, dyn); sf.put('thick', 20.6, 0, hl, dyn); break;
       case 'Measure': { sf.put('barline', 6.5, 0, ink, dyn); sf.put('barline', 16.5, 0, ink, dyn); ctxNotes([['G4', 9.2, 'h'], ['B4', 13.6, 'h']]);
-        const m = glowing(C.lit, 0.6, { rest: 0.2, glow: C.lit, to: C.lit, tint: 1 }); m.transparent = true; m.opacity = 0.35; m.depthWrite = false; R5.hlMats.push(m); add(dyn, box(10 * U, 4 * U + 0.14, 0.004), m, sf.X(11.5), sf.Y(2), 0.001, { cast: false }); R5.hlMats.shift(); break; }
+        const m = glowing('#f58a00', 0.25, { glow: '#f58a00', to: '#f58a00', tint: 1 }); m.transparent = true; m.opacity = 0.92; m.depthWrite = false; R5.hlMats.push(m); add(dyn, box(10 * U, 4 * U + 0.14, 0.004), m, sf.X(11.5), sf.Y(2), 0.001, { cast: false }); R5.hlMats.shift(); break; }
       case 'Repeat sign': ctxNotes([['G4', 8, 'h'], ['B4', 12, 'h'], ['D5', 15.5, 'q']]); sf.put('dots', 18.9, 0, hl, dyn); sf.put('barline', 19.7, 0, hl, dyn); sf.put('thick', 20.4, 0, hl, dyn); break;
       case 'Time signature': sf.put('four', 3.8, 2, hl, dyn); sf.put('four', 3.8, 0, hl, dyn); ctxNotes([['G4', 9, 'h'], ['B4', 13, 'h']]); sf.put('barline', 17, 0, ink, dyn); break;
       case 'Whole note': writeNote(dyn, sf, 'treble', N('G4'), 11.5, 'w', hl); break;
@@ -1258,7 +1258,7 @@ function createGame(E) {
     s.opts = shuffle([ti, ...shuffle(all.filter((j) => j !== ti)).slice(0, tiles.length - 1)]);
     // fewer terms than cards: the spare cards stay hidden (they come back for the ending)
     tiles.forEach((tb, k) => { tb.visible = k < s.opts.length; setLabel(tb, k < s.opts.length ? TERMS[s.opts[k]] : ''); tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); });
-    say(`Name the glowing symbol (keys 1 to ${s.opts.length}).`);
+    say('Name the Orange Term or Symbol.');
   }
   function pickCard(k) {
     const s = st.sub; if (!s || s.kind !== 'terms' || s.locked || k >= s.opts.length) return;
