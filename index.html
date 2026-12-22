@@ -5036,9 +5036,8 @@ function makeFinish(X) {
 // ================================================================ the course backend: questions in, answers and progress out
 // Set BACKEND in src/config.js to the API address in the backend guide (docs/backend.md), or to a local API for development.
 // Each chapter follows a level in the backend's course structure and plays the games for that level's question types
-// (stages.js). Questions always come from the backend. With a student (the local test build sets window.BACKEND with the chosen test
-// student, src/dev-students.html) they are the student's, and every answer is saved. With none (the released game, or the
-// local test build with no student chosen) they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
+// (stages.js). Questions always come from the backend. A real logged-in student or a selected sandbox student saves every answer.
+// Without a student they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
 // backend's session for this browser (anonymous, below). If the
 // backend can't be reached, the title says so and there is no climb: the game never makes up its own questions. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
 //   LINK.api()            the backend's API address (BACKEND), as a promise
@@ -5067,7 +5066,7 @@ const LINK = (() => {
   const B = () => window.BACKEND;
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const api = () => Promise.resolve(BACKEND);
-  // cred: send the backend's session cookie (an anonymous climb, LINK.anonymous)
+  // cred: send the backend's identity and anonymous-playthrough session cookies.
   const sandboxId = params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '') ? +params.get('studentid') : null;
   const dummy = () => sandboxId && ((B() && B().student) || who || { id: sandboxId });
   async function call(path, body, cred = false) {
@@ -5083,10 +5082,21 @@ const LINK = (() => {
   function session() {
     return sess || (sess = (async () => {
       const b = B();
-      if (!sandboxId) return null;
+      if (!sandboxId && params.has('sandbox')) return null;
       if (b && b.ready) { try { await b.ready; } catch (e) { /* Look up the student below. */ } }
-      let s = b && b.student && +b.student.id === sandboxId ? { ...b.student } : null;
-      if (!s) {
+      let s = sandboxId && b && b.student && +b.student.id === sandboxId ? { ...b.student } : null;
+      if (!sandboxId) {
+        try {
+          const identity = await call('identity.php', null, true);
+          if (identity.mode !== 'real' || !['student', 'teacher', 'anonymous'].includes(identity.role)) throw new Error('Invalid identity response');
+          if (identity.role !== 'student') return null;
+          s = { name: identity.name || 'Student', role: 'student' };
+        } catch (err) {
+          console.error('Backend identity:', err);
+          window.HOLD = ['Could not determine who is playing.', 'Check the backend and reload.'];
+          return null;
+        }
+      } else if (!s) {
         try {
           s = await call('users.php?' + new URLSearchParams({ user_id: sandboxId }));
           if (!s || +s.id !== sandboxId || s.role !== 'student') throw new Error('Invalid student');
@@ -5096,10 +5106,10 @@ const LINK = (() => {
           return null;
         }
       }
-      who = s; ctx = { student_id: sandboxId, frontend: FRONTEND, course_id: COURSE };
+      who = s; ctx = { frontend: FRONTEND, course_id: COURSE, ...(sandboxId ? { student_id: sandboxId } : {}) };
       let data;
-      try { data = await call('playthrough.php?' + new URLSearchParams(ctx)); }
-      catch (err) { console.error('Backend lookup:', err); ctx = null; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
+      try { data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true); }
+      catch (err) { console.error('Backend lookup:', err); ctx = null; window.HOLD = ['Could not load the student’s saved progress.', 'Check the backend and reload.']; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
       s.instrument_id = data.effective_instrument_id ?? null;
       if (s.instrument_id != null) ctx.instrument_id = +s.instrument_id;
       const a = adopt(data, s.name);
@@ -5229,10 +5239,10 @@ const LINK = (() => {
     levels[progress.level] = progress.complete;
     const done = numLevels > 0 && Array.from({ length: numLevels }, (_, i) => levels[i + 1]).every(Boolean);
     const body = () => ({ action: 'save', ...ctx, playthrough_id: pt.id, revision: pt.revision, status: done ? 'completed' : 'in_progress',
-      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...checkpoint[state.chapter], climbs: checkpoint }, level_progress: progress, ...(anon ? {} : { answer }) });   // (an anonymous save keeps no learning history)
-    const once = async () => { const r = await call('playthrough.php', body(), anon); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
+      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...checkpoint[state.chapter], climbs: checkpoint }, level_progress: progress, answer });   // The backend ignores anonymous answers and records signed-in students' answers.
+    const once = async () => { const r = await call('playthrough.php', body(), true); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
     const reconcile = async () => {
-      const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, anon), p = data.playthrough;
+      const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true), p = data.playthrough;
       pt = p ? { id: p.id, revision: p.revision } : { id: null, revision: null };
       return !!(p && p.state && p.state.saves >= n);
     };
@@ -5252,9 +5262,9 @@ const LINK = (() => {
   async function reset() {
     await chain;
     if (!ctx || anon) return false;   // (the guide has no reset for an anonymous climb)
-    const data = await call('playthrough.php?' + new URLSearchParams(ctx)), p = data.playthrough;
+    const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true), p = data.playthrough;
     if (!p) return true;
-    await call('playthrough.php', { action: 'delete', student_id: ctx.student_id, playthrough_id: p.id, revision: p.revision });
+    await call('playthrough.php', { action: 'delete', student_id: ctx.student_id, playthrough_id: p.id, revision: p.revision }, true);
     pt = { id: null, revision: null }; levels = {}; climbs = {}; saves = 0;
     return true;
   }
@@ -6980,6 +6990,7 @@ function createGame(E) {
   const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
+      if (window.HOLD) return;
       // A requested sandbox student must never fall back to an anonymous climb.
       if (params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '')) return;
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;

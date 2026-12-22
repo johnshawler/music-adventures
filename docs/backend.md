@@ -20,4 +20,4 @@ Instrument ids differ between backends, so the game has none written in. It load
 
 ## Test students
 
-Test students (`?sandbox&studentid=<id>`, or the menu in the local test build) are the backend's dummy accounts. With one chosen, every request includes `sandbox`, as the guide asks. With none, requests are anonymous and the climb is saved in the backend's session for that browser.
+Test students (`?sandbox&studentid=<id>`, or the menu in the local test build) are the backend's dummy accounts. With one chosen, every request includes `sandbox`, as the guide asks. Outside sandbox mode, the game checks `identity.php` with the browser's session credentials: a logged-in student uses their saved playthrough and sends an answer with each save. A visitor without a student identity uses the backend's anonymous browser-session playthrough. If identity cannot be checked, the game stops rather than assuming the visitor is anonymous.

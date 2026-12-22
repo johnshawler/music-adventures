@@ -332,6 +332,7 @@ function createGame(E) {
   const noInstFor = (s) => (s.instrument_id != null ? [`${s.name}'s instrument, ${s.instrument_name || LINK.instKey(s.instrument_id) || s.instrument_id}, is not on this course,`, 'so it has no questions to play.'] : [`${s.name} has no instrument and the course names no default,`, 'so it has no questions to play.']);
   LINK.session().then(async (s) => {
     if (!s) {
+      if (window.HOLD) return;
       // A requested sandbox student must never fall back to an anonymous climb.
       if (params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '')) return;
       // no student: the questions still come from the backend, for this page's course (?courseid) and the chosen instrument;
