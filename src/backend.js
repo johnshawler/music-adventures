@@ -244,7 +244,59 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
+  async function checkCourse() {
+    const args = new URLSearchParams({ course_id: COURSE });
+    const viewer = dummy();
+    if (viewer) args.set('user_id', viewer.id);
+    const shapeArgs = new URLSearchParams({ course_id: COURSE });
+    if (viewer) shapeArgs.set('student_id', viewer.id);
+    const [info, shape] = await Promise.all([
+      call('courses.php?' + args, null, true),
+      call('playthrough.php?' + shapeArgs, null, true)
+    ]);
+    const levels = shape && shape.course_structure && shape.course_structure.levels;
+    if (!info || !Array.isArray(levels)) throw new Error('Invalid course response');
+    if (params.has('ch') && !levels.some((level) => +level.level === CH.n)) {
+      const err = new Error('Level unavailable'); err.unavailable = true; throw err;
+    }
+    return shape.course_structure;
+  }
+
+  return { api, course, courseInfo, checkCourse, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)
+
+// Do not create the map or level until the selected course is accessible.
+async function courseGate() {
+  const note = document.getElementById('note'), bar = document.querySelector('.bar');
+  bar.hidden = true;
+  note.setAttribute('role', 'status');
+  note.textContent = 'Loading course…';
+  let timer;
+  try {
+    await Promise.race([LINK.checkCourse(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Course request timed out')), 10000);
+    })]);
+    bar.hidden = false;
+    return true;
+  } catch (err) {
+    console.error('Course availability:', err);
+    const unavailable = err.unavailable || err.status === 404 || err.status === 403 ||
+      (err.status === 400 && /course is private or unavailable|course unavailable/i.test(err.message));
+    note.replaceChildren();
+    const message = document.createElement('div');
+    const heading = document.createElement('p');
+    heading.textContent = unavailable ? 'This course is unavailable.' : 'Couldn’t load the course.';
+    const detail = document.createElement('p');
+    detail.textContent = unavailable ? 'Check the link or contact the course owner.' : 'Check your connection and try again.';
+    message.append(heading, detail);
+    if (!unavailable) {
+      const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Try again';
+      retry.addEventListener('click', () => location.reload()); message.append(retry);
+    }
+    note.append(message);
+    window.READY = { error: unavailable ? 'course unavailable' : 'course loading failed' };
+    return false;
+  } finally { clearTimeout(timer); }
+}

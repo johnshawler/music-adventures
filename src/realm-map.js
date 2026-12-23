@@ -86,9 +86,9 @@ function showRealmMap(stage, instSel) {
     });
   }
   instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; s.inst = instSel.value; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} draw(); });
-  place(shownChapters());
+  place([]);
   // the course from the backend: its name, and a landmark for each of its levels
-  wrap.setCourse = ({ name, levels, student }) => { if (name) course = name; if (student) who = student; if (levels) place(shownChapters(levels)); hover = -1; draw(); };
+  wrap.setCourse = ({ name, levels, student }) => { if (name) course = name; if (student) who = student; if (levels != null) place(shownChapters(levels)); hover = -1; draw(); };
   wrap.redraw = draw;
   document.fonts && document.fonts.ready.then(draw);
   if (document.fonts) Promise.all([`700 64px ${FONT_TITLE}`, `600 28px ${FONT_TEXT}`, `500 19px ${FONT_TEXT}`].map((f) => document.fonts.load(f).catch(() => null))).then(draw);

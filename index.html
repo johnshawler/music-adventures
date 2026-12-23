@@ -5285,11 +5285,64 @@ const LINK = (() => {
     return true;
   }
 
-  return { api, course, courseInfo, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
+  async function checkCourse() {
+    const args = new URLSearchParams({ course_id: COURSE });
+    const viewer = dummy();
+    if (viewer) args.set('user_id', viewer.id);
+    const shapeArgs = new URLSearchParams({ course_id: COURSE });
+    if (viewer) shapeArgs.set('student_id', viewer.id);
+    const [info, shape] = await Promise.all([
+      call('courses.php?' + args, null, true),
+      call('playthrough.php?' + shapeArgs, null, true)
+    ]);
+    const levels = shape && shape.course_structure && shape.course_structure.levels;
+    if (!info || !Array.isArray(levels)) throw new Error('Invalid course response');
+    if (params.has('ch') && !levels.some((level) => +level.level === CH.n)) {
+      const err = new Error('Level unavailable'); err.unavailable = true; throw err;
+    }
+    return shape.course_structure;
+  }
+
+  return { api, course, courseInfo, checkCourse, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
 })();
 window.LINK = LINK;
 dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)
 
+// Do not create the map or level until the selected course is accessible.
+async function courseGate() {
+  const note = document.getElementById('note'), bar = document.querySelector('.bar');
+  bar.hidden = true;
+  note.setAttribute('role', 'status');
+  note.textContent = 'Loading course…';
+  let timer;
+  try {
+    await Promise.race([LINK.checkCourse(), new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Course request timed out')), 10000);
+    })]);
+    bar.hidden = false;
+    return true;
+  } catch (err) {
+    console.error('Course availability:', err);
+    const unavailable = err.unavailable || err.status === 404 || err.status === 403 ||
+      (err.status === 400 && /course is private or unavailable|course unavailable/i.test(err.message));
+    note.replaceChildren();
+    const message = document.createElement('div');
+    const heading = document.createElement('p');
+    heading.textContent = unavailable ? 'This course is unavailable.' : 'Couldn’t load the course.';
+    const detail = document.createElement('p');
+    detail.textContent = unavailable ? 'Check the link or contact the course owner.' : 'Check your connection and try again.';
+    message.append(heading, detail);
+    if (!unavailable) {
+      const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Try again';
+      retry.addEventListener('click', () => location.reload()); message.append(retry);
+    }
+    note.append(message);
+    window.READY = { error: unavailable ? 'course unavailable' : 'course loading failed' };
+    return false;
+  } finally { clearTimeout(timer); }
+}
+
+if (await courseGate()) {
 // ================================================================ stages: one per island, each with a permanent ID
 // An ID is chapter, game and round, for example ch3-write-notes-2. It does not depend on how many stages a climb has or on
 // where a stage sits in it, so a backend can store it. Never change a game's key (GAMES in realm-game.js) or a chapter's n.
@@ -8589,9 +8642,9 @@ function showRealmMap(stage, instSel) {
     });
   }
   instSel.addEventListener('change', () => { saved.inst = instSel.value; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; s.inst = instSel.value; localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} draw(); });
-  place(shownChapters());
+  place([]);
   // the course from the backend: its name, and a landmark for each of its levels
-  wrap.setCourse = ({ name, levels, student }) => { if (name) course = name; if (student) who = student; if (levels) place(shownChapters(levels)); hover = -1; draw(); };
+  wrap.setCourse = ({ name, levels, student }) => { if (name) course = name; if (student) who = student; if (levels != null) place(shownChapters(levels)); hover = -1; draw(); };
   wrap.redraw = draw;
   document.fonts && document.fonts.ready.then(draw);
   if (document.fonts) Promise.all([`700 64px ${FONT_TITLE}`, `600 28px ${FONT_TEXT}`, `500 19px ${FONT_TEXT}`].map((f) => document.fonts.load(f).catch(() => null))).then(draw);
@@ -8617,8 +8670,8 @@ const listChapters = (levels) => {
   chSel.replaceChildren(...(MAP ? [new Option('Choose…', '')] : []), ...list.map((c) => new Option(`${c.n}. ${c.title}`, c.n)));
   chSel.value = MAP ? '' : (keep || CH.n);
 };
-listChapters();
-LINK.course().then((cs) => { if (cs && Array.isArray(cs.levels)) listChapters(cs.levels.length); });
+chSel.disabled = true;
+LINK.course().then((cs) => { if (cs && Array.isArray(cs.levels)) { listChapters(cs.levels.length); chSel.disabled = false; } });
 // the instruments the course offers (the backend's course list, matched by key in its catalogue), as the instrument menu
 const courseInsts = (info) => { const keys = ((info && info.instruments) || []).map((i) => LINK.instKey(i.id)); return INST.filter((i) => keys.includes(i.key)); };
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
@@ -8726,6 +8779,7 @@ if (!MAP) try {
   noteEl.textContent = 'This game needs WebGL 2, which did not start in this browser.';
   window.READY = { error: String(err && err.stack || err) };
   console.error(err);
+}
 }
 </script>
 

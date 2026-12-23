@@ -16,8 +16,8 @@ const listChapters = (levels) => {
   chSel.replaceChildren(...(MAP ? [new Option('Choose…', '')] : []), ...list.map((c) => new Option(`${c.n}. ${c.title}`, c.n)));
   chSel.value = MAP ? '' : (keep || CH.n);
 };
-listChapters();
-LINK.course().then((cs) => { if (cs && Array.isArray(cs.levels)) listChapters(cs.levels.length); });
+chSel.disabled = true;
+LINK.course().then((cs) => { if (cs && Array.isArray(cs.levels)) { listChapters(cs.levels.length); chSel.disabled = false; } });
 // the instruments the course offers (the backend's course list, matched by key in its catalogue), as the instrument menu
 const courseInsts = (info) => { const keys = ((info && info.instruments) || []).map((i) => LINK.instKey(i.id)); return INST.filter((i) => keys.includes(i.key)); };
 chSel.addEventListener('change', () => { const u = new URL(location.href); u.searchParams.set('ch', chSel.value); location.href = u.toString(); });
