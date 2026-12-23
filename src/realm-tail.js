@@ -24,8 +24,8 @@ chSel.addEventListener('change', () => { const u = new URL(location.href); u.sea
 bMap.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.delete('ch'); location.href = u.toString(); });
 if (MAP) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) {}
-  let fixed = null, def = null;   // a test student's own instrument; the course's default
-  const fill = (list) => { sel.replaceChildren(...list.map((i) => new Option(i.name, i.key))); const want = fixed || saved.inst; sel.value = list.some((i) => i.key === want) ? want : list.some((i) => i.key === def) ? def : list[0].key; sel.disabled = !!fixed; };
+  let fixed = null, def = null;   // the student's initial instrument and the course default
+  const fill = (list) => { sel.replaceChildren(...list.map((i) => new Option(i.name, i.key))); const want = fixed || params.get('instrument') || saved.inst; sel.value = list.some((i) => i.key === want) ? want : list.some((i) => i.key === def) ? def : list[0].key; sel.disabled = false; };
   const none = (word) => { sel.replaceChildren(new Option(word, '')); sel.disabled = true; };
   none('Loading…');
   bMap.hidden = true; bSnd.hidden = true; bRestart.hidden = true; noteEl.hidden = true;
@@ -35,7 +35,10 @@ if (MAP) {
   // a test student (src/backend.js): their own instrument
   LINK.session().then((s) => {
     if (s) map.setCourse({ student: s.student.name });
-    const who = s && s.student; if (who && who.instrument_id != null) ready.then(() => { const k = LINK.instKey(who.instrument_id); if ([...sel.options].some((o) => o.value === k)) { fixed = k; sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; map.redraw(); } });
+    const who = s && s.student; if (who && who.instrument_id != null) ready.then(() => { const k = LINK.instKey(who.instrument_id); if ([...sel.options].some((o) => o.value === k)) { fixed = k; sel.value = k; map.redraw(); } });
+  });
+  sel.addEventListener('change', () => {
+    const u = new URL(location.href); u.searchParams.set('instrument', sel.value); history.replaceState(history.state, '', u.toString());
   });
   window.READY = true;
 }
@@ -47,9 +50,13 @@ if (!MAP) try {
   LINK.courseInfo().then((info) => { if (info && info.requires_instrument != null && +info.requires_instrument === 0) { sel.replaceChildren(new Option('Not needed', '')); sel.disabled = true; } });
   // chapters: picking one reloads the page on it (each chapter builds its own world)
   chSel.value = CH.n;
-  sel.addEventListener('change', () => { GAME.setInstrument(sel.value); canvas.focus(); });
+  sel.addEventListener('change', async () => {
+    if (await LINK.savesFinished() === false) { sel.value = GAME.inst.key; return; }
+    try { const saved = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; saved.inst = sel.value; localStorage.setItem(SAVE_KEY, JSON.stringify(saved)); } catch (_) {}
+    const u = new URL(location.href); u.searchParams.set('instrument', sel.value); location.href = u.toString();
+  });
   // a test student plays their own instrument (src/backend.js)
-  const own = (k) => { sel.value = k; sel.disabled = true; sel.title = 'The test student\'s instrument'; };
+  const own = (k) => { sel.value = k; };
   if (window.STUDENT_INST) own(window.STUDENT_INST); addEventListener('studentinstrument', (e) => own(e.detail));
   addEventListener('instrumentset', (e) => { sel.value = e.detail; });   // the game chose it: the course's default instrument
   const syncSnd = () => { bSnd.setAttribute('aria-pressed', String(GAME.sound)); bSnd.textContent = GAME.sound ? 'Sound on' : 'Sound off'; };

@@ -14,16 +14,35 @@ const STAGES_MAX = 24;
 // the backend fails or takes over 10 seconds, or the level offers no type the game can play, window.HOLD says why on the title
 // screen and the climb does not start: the game never makes up its own questions. A type whose game isn't built yet (soon: true
 // in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there. A game with off: true is kept in
-// the code but gets no island. Both key games use read_keysigs until the backend sends keysig_effect, so only one can be on.
+// the code but gets no island. The two key games have independent activity identifiers.
 const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols',
-  'key-signatures': 'read_keysigs', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'read_keysigs' };
+  'key-signatures': 'keysig_effect', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'name_keysigs' };
 async function playedGames(games) {
-  const find = params.get('keys') === 'name' ? 'key-signatures' : null, all = games.map((_, i) => i).filter((i) => (find ? games[i].key !== find : !games[i].off)), built = all.filter((i) => !games[i].soon);
+  const all = games.map((_, i) => i).filter((i) => !games[i].off), built = all.filter((i) => !games[i].soon);
   if (!params.has('ch')) return built;
   let types = null;
   try { types = await Promise.race([LINK.levelTypes(), new Promise((r) => setTimeout(r, 10000))]); } catch (err) { console.error('Played games:', err); }
   if (!Array.isArray(types)) { window.HOLD = ['The backend did not answer, so there are no questions to play.', 'Reload the page to try again.']; return built; }
   const on = all.filter((i) => types.includes(KIND_OF[games[i].key]));
+  // Keep an unfinished saved layout intact, including legacy naming questions on the old gate.
+  let session = await LINK.session().catch(() => null);
+  if (!session && !window.HOLD && !(params.has('sandbox') && params.has('studentid'))) {
+    let preferred = null;
+    try { preferred = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}').inst; } catch (_) {}
+    const info = await LINK.courseInfo().catch(() => null);
+    const iid = (preferred && LINK.instId(preferred)) || (info && info.default_instrument_id) || null;
+    session = await LINK.anonymous(iid).catch(() => null);
+  }
+  const saved = session && session.resume;
+  if (saved && Array.isArray(saved.ids) && Array.isArray(saved.questions)) {
+    const indices = saved.ids.map((id) => games.findIndex((g) => id.startsWith(`ch${CH.n}-${g.key}-`)));
+    const firstRepeat = indices.findIndex((g, i) => i > 0 && g === indices[0]);
+    const order = indices.slice(0, firstRepeat < 0 ? indices.length : firstRepeat);
+    const valid = order.length && new Set(order).size === order.length && indices.every((g, i) => g >= 0 && g === order[i % order.length] && saved.ids[i] === `ch${CH.n}-${games[g].key}-${Math.floor(i / order.length) + 1}`);
+    const legacy = Array.isArray(saved.questions[5]) && saved.questions[5].some((q) => q && qtype(q.activity) === 'name_keysigs');
+    if (valid && order.every((g) => on.includes(g) || (g === 5 && legacy && types.includes('name_keysigs')))) { window.LEGACY_KEY_CLIMB = legacy; window.RESUME_LAYOUT = saved; return order; }
+    window.HOLD = ['This saved climb no longer matches the course.', 'Its progress is preserved; ask the course owner to restore its activities before continuing.'];
+  }
   if (!on.length) window.HOLD = [`Level ${CH.n} has no questions this game can play yet.`, `It offers: ${types.join(', ') || 'nothing'}`];
   return on.length ? on : built;
 }
@@ -32,12 +51,14 @@ async function stagePlan(games, least = Math.max(8, 3 * games)) {
   let plan = null; const B = window.BACKEND;
   // a climb saved on the backend (src/backend.js) part-way through comes back with its own length, at its first unanswered stage
   const ask = async () => {
-    const s = await LINK.session(), r = s && s.resume;
+    const s = await LINK.session(), r = window.RESUME_LAYOUT || (s && s.resume);
     if (r && Array.isArray(r.ids) && r.ids.length === r.results.length) return { stages: r.ids.length, start: r.ids[resumeAt(r)] };
     return B && B.getPlan ? B.getPlan({ chapter: CH.n }) : null;
   };
   if (params.has('ch')) try { plan = await Promise.race([ask(), new Promise((r) => setTimeout(r, 4000))]); } catch (err) { console.error('Stage plan:', err); }
   // every game appears at least once, so a climb has at least as many stages as there are games
-  const count = (v) => (v != null && v !== '' && Number.isInteger(+v) ? Math.min(STAGES_MAX, Math.max(games, +v)) : null);
+  // The default climb has three rounds per game, which may exceed the old 24-island cap.
+  const maxStages = Math.max(STAGES_MAX, 3 * games);
+  const count = (v) => (v != null && v !== '' && Number.isInteger(+v) ? Math.min(maxStages, Math.max(games, +v)) : null);
   return { count: count(params.get('stages')) ?? count(plan && plan.stages) ?? least, start: params.get('stage') || (plan && plan.start) || null };
 }

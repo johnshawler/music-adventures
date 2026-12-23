@@ -120,7 +120,7 @@ function createGame(E) {
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, anon: false, noInst: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
-  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', 'read_keysigs', 'read_solfege', 'read_intervals', null, 'read_keysigs'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
+  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', window.LEGACY_KEY_CLIMB ? 'name_keysigs' : 'keysig_effect', 'read_solfege', 'read_intervals', null, 'name_keysigs'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
   const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys', 'solfege', 'intervals', null, 'namekey'];
   const STUCK = !!window.HOLD;   // the page can't play this level at all (stages.js, realm-game.js): keep its reason on the title
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
@@ -169,7 +169,7 @@ function createGame(E) {
       if (!q || qtype(q.activity) !== KINDS[g]) return null;   // a climb saved before the rename has the old names
       if (g === 0) return rhythmOf(q);
       if (g === 4) return termOf(q.term);
-      if (g === 5 || g === 9) return Number.isInteger(q.signature) && Math.abs(q.signature) <= 7 && (q.mode === 'major' || q.mode === 'minor') && q.clef in KEYPOS ? { sig: q.signature, mode: q.mode, clef: q.clef } : null;
+      if (g === 5 || g === 9) return Number.isInteger(q.signature) && Math.abs(q.signature) <= 7 && (g === 5 && !window.LEGACY_KEY_CLIMB || q.mode === 'major' || q.mode === 'minor') && q.clef in KEYPOS ? { sig: q.signature, mode: q.mode, clef: q.clef } : null;
       if (g === 6 || g === 7) return quizOf(g, q);
       // the backend writes sharps as Fs4; flats already come as Bb4
       const n = noteOf(q.note);
@@ -276,6 +276,7 @@ function createGame(E) {
       BK.resume = rs; startAt = Math.max(0, resumeAt(rs));
       LINK.tell(`A climb saved in this browser will pick up at island ${startAt + 1}.`);
     }
+    if (rs && !BK.resume) { holdOn('This instrument has a saved climb with a different layout.', 'Reload with that instrument selected to resume it.'); return; }
     if (!BK.resume) restoreLevelSummary(a);
   }
   // Older playthroughs kept only the latest level's questions, but retained each level's outcomes in the summary.
@@ -353,6 +354,7 @@ function createGame(E) {
       }
       BK.on = true; BK.anon = true; BK.types = types;
       if (!want) await anonLookup();
+      if (window.HOLD) return;
       prepareQuestions();
       if (!want && !PLAYED.every((g) => GAMES[g].soon)) LINK.tell(`No student: questions from the backend for course ${COURSE_ID}${BK.noInst ? '' : ', ' + st.inst.name}, level ${CH.n}.`);
       return;
@@ -368,6 +370,7 @@ function createGame(E) {
     recallBest(s);
     const rs = s.resume;
     if (rs && rs.inst === inst.key && rs.ids.length === NS && rs.ids.every((id, j) => id === STAGES[j].id) && Array.isArray(rs.questions)) BK.resume = rs;
+    if (rs && !BK.resume) { holdOn('The saved climb has a different layout.', 'Its progress is preserved; reload to resume it.'); return; }
     if (!BK.resume) restoreLevelSummary(s);
     prepareQuestions();   // a complete saved set needs no new questions
     LINK.tell(`${s.student.name}: ${s.course.course_name}${BK.noInst ? '' : ', ' + inst.name}, level ${CH.n}.${BK.resume ? ' A saved climb will pick up where it stopped.' : ''}`);
@@ -437,7 +440,7 @@ function createGame(E) {
     if (g === 2) { clear(R3.noteG); clear(R3.accG); clear(R3.askG); R3.seals.forEach((sg) => set(sg.userData.mat, 0)); R3.qPath = null; R3.ring = null; R3.inkAt = -1; R3.stampAt = -1; R3.crisp = R3.dots = null; }
     if (g === 3) { clear(R4.noteG); R4.shields.forEach((q) => { tintTo(q.userData.mat, '#e05200'); set(q.userData.mat, 0); }); }
     if (g === 5) { clear(R6.dyn); R6.spots.forEach((o) => { o.mark.visible = o.hit.visible = false; }); set(R6.panelM, 0); set(R6.lockM, 0); }
-    if (g === 9) { clear(RK.dyn); RK.keys.forEach((kg) => { const u = kg.userData; u.turnAt = -9; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); }); set(RK.panelM, 0); }
+    if (g === 9) { clear(RK.dyn); RK.keys.forEach((kg) => { const u = kg.userData; u.turnAt = -9; u.hitAt = -9; u.body.rotation.y = 0; tintTo(u.tagMat, C.lit); set(u.tagMat, 0); }); set(RK.panelM, 0); }
     if (QUIZ[g]) { clear(QUIZ[g].dyn); QUIZ[g].cards.forEach((q) => { tintTo(q.userData.mat, C.lit); set(q.userData.mat, 0); }); }
     if (g === 4) { clear(R5.dyn); R5.hlMats = []; tiles.forEach((tb) => { tintTo(tb.userData.mat, C.lit); set(tb.userData.mat, 0); }); }
   }
@@ -481,6 +484,8 @@ function createGame(E) {
     const copy = (o) => {
       const data = o.userData; o.userData = {};
       let c; try { c = o.clone(false); } finally { o.userData = data; }
+      // An unprepared Name the Key prop must not retain the last answer's turn.
+      if (neutral && g === 9 && RK.keys.some((key) => key.userData.body === o)) c.rotation.y = 0;
       if (data.isLabel) { c.geometry = o.geometry.clone(); c.material = o.material.clone(); if (o.material.map) c.material.map = o.material.map.clone(); c.userData.snapshotLabel = true; }
       else if (feedback && feedback.has(o.material)) {
         if (!neutralMaterials.has(o.material)) {
@@ -949,8 +954,11 @@ function createGame(E) {
   function moveKeys() {
     if (!R2.layout) return;
     const dt = Math.max(0, Math.min(0.1, G.t - (R2.seen || 0))); R2.seen = G.t;
-    R2.keysG.visible = G.mode === 'play';   // (a picture of the island being left keeps it; on the next one it starts below)
-    if (R2.up < 1 && G.mode === 'play') { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); } else if (G.mode === 'play' && R2.layout.name === 'bells') placeBells(1);   // (the camera drifts a little)
+    // The model belongs only to the active fingering island. In particular, bells are
+    // camera-relative, so updating them during another game would draw them over that island.
+    const active = G.mode === 'play' && gameOf(st.stop) === 1;
+    R2.keysG.visible = active;   // a picture of an island being left keeps its own appearance
+    if (R2.up < 1 && active) { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); } else if (active && R2.layout.name === 'bells') placeBells(1);   // (the camera drifts a little)
     for (const g of R2.gems) {
       const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (g.down === to) continue;
       g.down += (to - g.down) * 0.4; if (Math.abs(to - g.down) < 0.01) g.down = to;
@@ -1339,8 +1347,8 @@ function createGame(E) {
   function setupSoon() { st.sub = { kind: 'soon' }; say(`${GAMES[gameOf(st.stop)].name} is coming soon. Press Next island to climb on.`); }
 
   // ---------------------------------------------------------------- 6. Key Signatures: find the notes the signature changes
-  // A question is { sig, mode, clef } from the backend: sig counts sharps (positive) or flats (negative), and mode says which of
-  // the signature's two keys to name. Sharps join in the order F C G D A E B and flats in B E A D G C F.
+  // Effect questions have a signed signature and clef; naming questions additionally carry a mode.
+  // Sharps join in the order F C G D A E B and flats in B E A D G C F.
   const FIFTHS = ['F', 'C', 'G', 'D', 'A', 'E', 'B'], KEYPOS = { treble: 0, alto: -0.5, bass: -1 };   // how far a clef's signature moves from the treble's
   const SHARP_AT = [4, 2.5, 4.5, 3, 1.5, 3.5, 2], FLAT_AT = [2, 3.5, 1.5, 3, 1, 2.5, 0.5];
   const sigNotes = (n) => sigLetters(n).map((l) => l + (n < 0 ? '♭' : '♯'));
@@ -1424,7 +1432,7 @@ function createGame(E) {
     at(ok ? 2.4 : 4, () => finishStop());
   }
 
-  // ---------------------------------------------------------------- 10. Name the Key (on no island now: `off` in GAMES, realm-game.js)
+  // ---------------------------------------------------------------- 10. Name the Key
   const keyWhy = (n, mode) => {
     const l = sigNotes(n), c = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][l.length], name = `${keyName(n, mode)} ${mode}`;
     return l.length ? `${c} ${n < 0 ? 'flat' : 'sharp'}${l.length > 1 ? 's' : ''}, ${l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]}, is ${name}.` : `No sharps or flats is ${name}.`;
@@ -1626,6 +1634,11 @@ function createGame(E) {
     };
 
     if (G.mode === 'title') {
+      const titleBackdrop = (text, px, mid) => {
+        const w = ctx.measureText(text).width + px * 1.4, h = px * 1.6, x = (W - w) / 2, y = mid - h / 2, r = h / 2;
+        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill();
+      };
       strip(OPEN_LINE, TITLE, 1);
       if (window.HOLD) {
         // no questions to play (stages.js, fetchSet): say why on a scroll, with nothing to begin
@@ -1636,15 +1649,17 @@ function createGame(E) {
       } else {
         const px = H * 0.026; ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const sub = BK.noInst ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name + (GAMES[g].soon ? ' (coming soon)' : '')).join(' · ')}` : PLAYED.every((g) => GAMES[g].soon) ? `${who}Level ${CH.n} · ${PLAYED.map((g) => GAMES[g].name).join(', ')} · coming soon` : `${who}Level ${CH.n} · ${st.inst.name}`;   // (no notes here: which ones a level has is the backend's to say, #31)
-        const w = ctx.measureText(sub).width + px * 1.4, h = px * 1.6, x = (W - w) / 2, y = H * 0.62 - h / 2, r = h / 2;
-        ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
-        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); ctx.fillStyle = '#ffe9bc';
+        titleBackdrop(sub, px, H * 0.62); ctx.fillStyle = '#ffe9bc';
         ctx.fillText(sub, W / 2, H * 0.62);
         if (BK.qs) row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
         else { ctx.font = `700 ${H * 0.03}px ${FONT_TEXT}`; ctx.fillText('Getting questions from the backend…', W / 2, H * 0.53); }
       }
       const best = (saved.bestPct || {})[bestKey()];
-      if (best && best.some((b) => b != null)) { ctx.font = `700 ${H * 0.022}px ${FONT_TEXT}`; ctx.fillStyle = CLAYED ? HUD.btn : '#d8cfdf'; ctx.fillText('Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · '), W / 2, H * 0.665); }
+      if (best && best.some((b) => b != null)) {
+        const px = H * 0.022, label = 'Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · ');
+        ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        titleBackdrop(label, px, H * 0.665); ctx.fillStyle = CLAYED ? HUD.btn : '#d8cfdf'; ctx.fillText(label, W / 2, H * 0.665);
+      }
       return;
     }
     if (G.mode === 'summit') {

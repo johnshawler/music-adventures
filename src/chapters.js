@@ -163,7 +163,7 @@ CHAPTERS.splice(CHAPTERS.findIndex((c) => c.n > RELEASED) >>> 0);
 // the chapters a course of `levels` levels has: one per level, at least one and at most the twelve landmarks (all twelve until the structure is known)
 // The backend's question types. Its guide renamed them (read became read_notes, and so on) and says a backend may still send
 // the old names; it takes either in requests. The game uses the new names throughout and turns an old one into its new one.
-const QTYPE = { read: 'read_notes', write: 'write_notes', play: 'play_notes', rhythm: 'read_rhythms', terms: 'terms_and_symbols' };
+const QTYPE = { read: 'read_notes', write: 'write_notes', play: 'play_notes', rhythm: 'read_rhythms', terms: 'terms_and_symbols', read_keysigs: 'name_keysigs' };
 const qtype = (t) => QTYPE[t] || t;
 const shownChapters = (levels) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTERS.length, levels || CHAPTERS.length)));
 // The theme (?theme=, the local test build's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide

@@ -29,8 +29,8 @@
     { key: 'read-intervals', name: 'Read Intervals', line: 'Name the distance between two notes', rounds: 3 },
     // not built yet: its islands have only a Coming soon sign (append new games; never reorder)
     { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
-    // kept, but on no island: Key Signatures took its place (#32). ?keys=name puts it back instead, for testing
-    { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3, off: true },
+    // Name the Key and Key Signatures each follow their own course activity.
+    { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3 },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -719,7 +719,7 @@
         Object.assign(R6, { face, sf, dyn: group(face), panelM, lockM, marks, spots });
         restLocal[5] = [2.9, PY + 1.5, 1.1];
       }
-      // ---- 10. Name the Key: the same gate with the signature alone; four golden keys hang below it (kept, but not on the islands: `off` in GAMES)
+      // ---- 10. Name the Key: the same gate with the signature alone; four golden keys hang below it
       if (PLAYED.includes(9)) {
         const g = props[9]; gate(g);
         add(g, K.roundedBox(PW + 0.2, PH + 0.3, 0.12, 0.04, 2), M.stoneDark, 0, PY + 0.05, -0.12);

@@ -42,7 +42,7 @@ const LINK = (() => {
     if (!r.ok || !data || typeof data !== 'object') { const err = new Error((data && data.error) || `HTTP ${r.status}`); err.status = r.status; throw err; }
     return data;
   }
-  let who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, climbs = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
+  let legacyNaming = false, who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, climbs = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
 
   function session() {
     return sess || (sess = (async () => {
@@ -72,6 +72,13 @@ const LINK = (() => {
         }
       }
       who = s; ctx = { frontend: FRONTEND, course_id: COURSE, ...(sandboxId ? { student_id: sandboxId } : {}) };
+      const selectedKey = params.get('instrument');
+      if (selectedKey) {
+        if (!await instruments()) { window.HOLD = ['Could not load instruments.', 'Reload the page to try again.']; return null; }
+        const selectedId = instId(selectedKey);
+        if (!selectedId) { window.HOLD = ['The selected instrument is unavailable.', 'Choose an available instrument.']; return null; }
+        ctx.instrument_id = selectedId;
+      }
       let data;
       try { data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true); }
       catch (err) { console.error('Backend lookup:', err); ctx = null; window.HOLD = ['Could not load the student’s saved progress.', 'Check the backend and reload.']; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
@@ -90,6 +97,7 @@ const LINK = (() => {
     numLevels = lv.length;
     const level = lv.find((l) => l && l.level === CH.n);
     if (!level || !Array.isArray(level.question_types)) { ctx = null; tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so ${name ? 'this climb follows the page\'s course and' : 'this climb'} saves nothing.`, true); return null; }
+    legacyNaming = level.question_types.includes('read_keysigs') && !level.question_types.includes('name_keysigs');
     const p = data.playthrough;
     if (p && Number.isSafeInteger(p.id) && Number.isSafeInteger(p.revision)) {
       pt = { id: p.id, revision: p.revision };
@@ -165,6 +173,7 @@ const LINK = (() => {
   async function levelTypes() {
     const s = await session(); if (s) return s.types;
     const cs = await structure(), lv = cs && Array.isArray(cs.levels) ? cs.levels.find((l) => l && l.level === CH.n) : null;
+    if (lv && Array.isArray(lv.question_types)) legacyNaming = lv.question_types.includes('read_keysigs') && !lv.question_types.includes('name_keysigs');
     return lv && Array.isArray(lv.question_types) ? lv.question_types.map(qtype) : null;
   }
 
@@ -186,6 +195,7 @@ const LINK = (() => {
   async function questions(counts, instId) {
     // (mode 'level': the questions for this chapter's level; the backend also has an 'adaptive' mode)
     const id = ctx && !anon ? ctx.instrument_id : instId;   // (an anonymous ctx may still be the last instrument's)
+    if (legacyNaming && Object.hasOwn(counts, 'name_keysigs')) { counts = { ...counts, read_keysigs: counts.name_keysigs }; delete counts.name_keysigs; }
     const body = Object.assign(ctx ? { student_id: ctx.student_id, course_id: ctx.course_id } : { course_id: COURSE }, { mode: 'level', level: CH.n, counts }, id ? { instrument_id: id } : {});
     const data = await call('questions.php', body, true);
     if (!Array.isArray(data.questions)) throw new Error('The backend sent no questions.');
