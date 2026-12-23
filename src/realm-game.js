@@ -24,11 +24,13 @@
     { key: 'write-notes', name: 'Write Notes', line: 'Drag notes to the correct spot on the staff', rounds: 5 },
     { key: 'read-notes', name: 'Read Notes', line: 'Instantly identify written notes', rounds: 6 },
     { key: 'terms', name: 'Terms & Symbols', line: 'Master musical vocabulary and symbols', rounds: 6 },
-    { key: 'key-signatures', name: 'Key Signatures', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    { key: 'key-signatures', name: 'Key Signatures', line: 'Find every note the key signature changes', rounds: 3 },
     { key: 'read-solfege', name: 'Read Solfege', line: 'Name the syllable of the note on the staff', rounds: 3 },
     { key: 'read-intervals', name: 'Read Intervals', line: 'Name the distance between two notes', rounds: 3 },
     // not built yet: its islands have only a Coming soon sign (append new games; never reorder)
     { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
+    // kept, but on no island: Key Signatures took its place (#32). ?keys=name puts it back instead, for testing
+    { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3, off: true },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -39,7 +41,7 @@
   // the games a climb plays, as indices into GAMES, in the order they come round the stair: island j plays PLAYED[j % NP]
   // (stages.js: with a student on the course backend, only the games for the question types the level offers).
   // Every game keeps its index (its props, R1-R6, and its saved best); one not played stays built but is never placed.
-  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, KEYS = PLAYED.includes(5), ALL_SOON = PLAYED.every((g) => GAMES[g].soon);
+  const PLAYED = await playedGames(GAMES), NP = PLAYED.length, KEYS = PLAYED.includes(5), GATE = [5, 9].find((g) => PLAYED.includes(g)), ALL_SOON = PLAYED.every((g) => GAMES[g].soon);
   const PLAN = await stagePlan(NP, ALL_SOON ? Math.max(3, NP) : undefined), NS = PLAN.count;   // (KEYS: the Key Signatures gate is built only when played)
   const T = { arrive: [], leave: [], flight: 1.2, gap: 0.07 };
   for (let i = 0; i < NS; i++) { T.arrive.push(3 + 4 * i); T.leave.push(6 + 4 * i); }
@@ -693,14 +695,33 @@
         restLocal[4] = [2.9, PY + 1.35, 1.1];
       }
 
-      // ---- 6. Key Signatures: a stone gate holds a staff with the signature; four golden keys hang below it
-      const R6 = {};
-      if (KEYS) {
-        const g = props[5];
-        // (kept low and set back, so the island's title banner stays clear in front of the lintel)
+      // ---- 6. Key Signatures: a stone gate holds a staff with the signature and two bars of notes to touch
+      const R6 = {}, RK = {};
+      // (kept low and set back, so the island's title banner stays clear in front of the lintel)
+      const gate = (g) => {
         for (const sx of [-1, 1]) { add(g, box(0.62, 3.85, 0.7), M.stone, sx * (PW / 2 + 0.42), 1.925, -0.3); add(g, box(0.8, 0.3, 0.86), M.stoneDark, sx * (PW / 2 + 0.42), 3.95, -0.3); }
         add(g, box(PW + 1.7, 0.5, 0.5), M.stoneDark, 0, 3.7, -0.5);
         const arch = add(g, new THREE.TorusGeometry(PW / 2 + 0.1, 0.16, 6, 20, Math.PI), M.gold, 0, 3.35, -0.35); arch.scale.y = 0.18;
+      };
+      if (KEYS) {
+        const g = props[5]; gate(g);
+        const FH = 2.55, FY = 2.32;   // (the panel's height and middle: it reaches lower than the other games', for notes in two octaves and their names)
+        add(g, K.roundedBox(PW + 0.2, FH + 0.2, 0.12, 0.04, 2), M.stoneDark, 0, FY, -0.12);
+        const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, FH, 0.05, 0.04, 2), panelM, 0, FY, 0);
+        const face = group(g, 0, FY, 0.03), sf = staff(face, -2.2, 4.4, -0.35);
+        const lockM = glowing(C.gold, 0.2, { metal: 0.9, rough: 0.35, tint: 0.85 }), lock = group(g, 0, 0.62, 0.05);
+        add(lock, K.roundedBox(0.8, 0.6, 0.12, 0.05, 2), lockM); add(lock, cylZ(0.08, 0.14, 10), M.ink, 0, 0.07, 0.04); add(lock, box(0.07, 0.18, 0.14), M.ink, 0, -0.07, 0.04);
+        // a round mark behind each note, seen when it is chosen, and an unseen column over it to touch (realm-play.js, drawKey, places them)
+        const marks = group(face), spots = Array.from({ length: 8 }, (_, k) => {
+          const mat = glowing('#e0a526', 0.1, { rough: 0.6, tint: 1 }), mark = add(marks, cylZ(1, 0.006, 32), mat, 0, 0, 0, { cast: false }), hit = pickable(add(face, box(1, FH, 0.1), M.hit, 0, 0, 0.1, { cast: false }), { kind: 'signote', k });
+          mark.visible = hit.visible = false; return { mat, mark, hit };
+        });
+        Object.assign(R6, { face, sf, dyn: group(face), panelM, lockM, marks, spots });
+        restLocal[5] = [2.9, PY + 1.5, 1.1];
+      }
+      // ---- 10. Name the Key: the same gate with the signature alone; four golden keys hang below it (kept, but not on the islands: `off` in GAMES)
+      if (PLAYED.includes(9)) {
+        const g = props[9]; gate(g);
         add(g, K.roundedBox(PW + 0.2, PH + 0.3, 0.12, 0.04, 2), M.stoneDark, 0, PY + 0.05, -0.12);
         const panelM = glowing(C.parch, 0.0, { rough: 0.8, tint: 0.5 }); add(g, K.roundedBox(PW, PH + 0.1, 0.05, 0.04, 2), panelM, 0, PY + 0.05, 0);
         const face = group(g, 0, PY + 0.05, 0.03), sf = staff(face, -2.15, 4.3, -0.2);
@@ -715,9 +736,9 @@
           pickable(add(kg, box(1.05, 1.1, 0.3), M.hit, 0, -0.5, 0.05, { cast: false }), { kind: 'key', k });
           kg.userData = { body, mat: km, tagMat: tm, labelG: group(body, 0, -0.86, 0.04), turnAt: -9, hitAt: -9 }; return kg;
         });
-        Object.assign(R6, { face, sf, dyn: group(face), keys, panelM, lock });
+        Object.assign(RK, { face, sf, dyn: group(face), keys, panelM, lock });
         anims.push((t) => keys.forEach((kg, k) => { const u = kg.userData, sw = 0.06 * Math.sin(t * 1.3 + k), h = bump(t, u.hitAt, 0.4); kg.rotation.z = sw + 0.25 * h; u.body.rotation.y = u.turnAt < 0 ? 0 : K.seg(t, u.turnAt, u.turnAt + 0.5) * Math.PI / 2; }));
-        restLocal[5] = [2.9, PY + 1.5, 1.1];
+        restLocal[9] = [2.9, PY + 1.5, 1.1];
       }
 
       // ---- 7 and 8. Read Solfege and Read Intervals: a staff on a wooden board, and a row of answer cards below it (each built only when played)
@@ -753,9 +774,9 @@
       // the chapter dresses the props with its own small details: on top of posts and pillars, and hanging from rods and lintels
       if (LAND && LAND.dress) LAND.dress({
         top: [[props[0], -(PW / 2 + 0.34), DAIS + 3.3, -0.14], [props[0], PW / 2 + 0.34, DAIS + 3.3, -0.14], [props[1], -1.6, PY + 1.36, -0.4], [props[1], 1.5, PY + 1.4, -0.4],
-          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(KEYS ? [[props[5], -(PW / 2 + 0.42), 4.1, -0.3], [props[5], PW / 2 + 0.42, 4.1, -0.3]] : [])],
+          [props[4], -2.55, PY + 1.12, -0.32], [props[4], 2.5, PY + 1.12, -0.32], ...(GATE ? [[props[GATE], -(PW / 2 + 0.42), 4.1, -0.3], [props[GATE], PW / 2 + 0.42, 4.1, -0.3]] : [])],
         hang: [[props[0], -1.7, PY + PH / 2 + 0.06, 0.06], [props[0], -0.55, PY + PH / 2 + 0.06, 0.06], [props[0], 0.6, PY + PH / 2 + 0.06, 0.06], [props[0], 1.75, PY + PH / 2 + 0.06, 0.06],
-          ...(KEYS ? [[props[5], -2.95, 3.45, -0.3], [props[5], 2.95, 3.45, -0.3]] : [])],
+          ...(GATE ? [[props[GATE], -2.95, 3.45, -0.3], [props[GATE], 2.95, 3.45, -0.3]] : [])],
       });
 
       // ------------------------------------------------------------ between and around the islands
@@ -827,7 +848,7 @@
           m.flatShading = false; m.metalness = 0; m.roughness = Math.max(m.roughness, 0.5);
           CLAY.patch(m, { lite: true, tile: 1.2, bump: 0.005, lump: 0, marbleAmount: l < 0.02 ? 0 : 0.3 });
         });
-        for (let k = 0; k < 8; k++) { const p = perchOf(k); restLocal[k] = [p[0], PERCH_H, p[2]]; }
+        for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 9]) { const p = perchOf(k); restLocal[k] = [p[0], PERCH_H, p[2]]; }
       }
 
       // ------------------------------------------------------------ the guide. The wisp: on the flights it keeps the movie's path; on an island it goes where the
@@ -1016,7 +1037,7 @@
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {
