@@ -947,7 +947,7 @@ function createGame(E) {
   }
   // The little dragon's perch is behind the bells, so it waits in the air over their right end, as far off as its perch is
   R2.rest = (i) => {
-    if (!CLAYED || G.mode !== 'play' || i !== st.stop || !R2.layout || R2.layout.name !== 'bells') return null;
+    if (!GUIDED || G.mode !== 'play' || i !== st.stop || !R2.layout || R2.layout.name !== 'bells') return null;
     const c = S.camera.getWorldPosition(new THREE.Vector3()), dir = world(R2.keysG, 3.15, 0.72, 0).sub(c).normalize(); return c.add(dir.multiplyScalar(R2.far || 9));
   };
   // a key, button or lever goes down when it is touched, and the trombone's slide moves: drawn a little nearer each frame
@@ -973,7 +973,7 @@ function createGame(E) {
     const ns = staffNotes(st.seqs.finger); fitStaff(R2.sf, FINGER_WIN, st.inst.clef, Math.min(...ns.map((n) => reachLo(n))), Math.max(...ns.map((n) => reachHi(n))));
     R2.up = 0; buildKeys(); clear(R2.clefG); putClef(R2.sf, st.inst.clef, R2.clefG);
     st.sub = { kind: 'finger', seq: st.seqs.finger }; newFinger();
-    if (CLAYED && R2.layout.name === 'bells') { R2.far = WS.pos.distanceTo(S.camera.getWorldPosition(new THREE.Vector3())); at(RISE, () => { if (st.sub && st.sub.kind === 'finger') wispTo(restOf(st.stop), 0.6, 0.15); }); }
+    if (GUIDED && R2.layout.name === 'bells') { R2.far = WS.pos.distanceTo(S.camera.getWorldPosition(new THREE.Vector3())); at(RISE, () => { if (st.sub && st.sub.kind === 'finger') wispTo(restOf(st.stop), 0.6, 0.15); }); }
   }
   // a game's three exercises: in Chapter 1 any of the unit's notes; later, two new notes and one from earlier units
   function noteSeq(n) {
@@ -995,7 +995,7 @@ function createGame(E) {
     if (L.multi) g.on = !g.on; else R2.gems.forEach((o) => { o.on = o === g ? !o.on : false; });
     R2.gems.forEach((o) => set(o.pearl, o.on ? 1 : 0));
     // the wisp goes to the gem; the little dragon is too big for that, so it hovers beside the instrument
-    wispTo(CLAYED ? (L.name === 'bells' ? restOf(st.stop) : L.lying ? world(R2.keysG, g.gd.x, 0.75, 0.3) : world(R2.keysG, 1.5, g.gd.y, 0.3)) : world(g.k, g.gd.w / 2 + 0.05, g.gd.h / 2 + 0.05, 0.25), 0.22, 0.08);
+    wispTo(GUIDED ? (L.name === 'bells' ? restOf(st.stop) : L.lying ? world(R2.keysG, g.gd.x, 0.75, 0.3) : world(R2.keysG, 1.5, g.gd.y, 0.3)) : world(g.k, g.gd.w / 2 + 0.05, g.gd.h / 2 + 0.05, 0.25), 0.22, 0.08);
     if (STRINGS()) { audio(); if (g.on) snd.pluck(concert({ midi: openOf()[g.gd.s].midi + g.gd.off }), 0.5, 0.12); } else snd.chime(['D6', 'F6', 'G6', 'Bb6', 'C6', 'Eb6', 'A5'][idx % 7], 0.1);
   }
   // which gems the fingering v presses
@@ -1574,8 +1574,8 @@ function createGame(E) {
     st.btns = [];
     // the release number, small in the top-left corner on every screen
     ctx.font = `700 ${H * 0.025}px ${FONT_TEXT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    // the HUD's colours: purple banners with gold lettering, or in the clay chapters slabs of navy clay with cream letters
-    const HUD = CLAYED ? { btn: '#253677', hov: '#4467b8', act: '#de3a26', edge: '#f4ad08', lab: '#fff3dc', panel: 'rgba(20,32,80,0.38)', ver: 'rgba(20,32,80,0.7)' }
+    // the HUD's colours: purple banners with gold lettering, in the clay chapters slabs of navy clay, and in the Wizard ones royal purple, with cream letters
+    const HUD = WIZARD ? { btn: '#4b4496', hov: '#6860bd', act: '#c8590c', edge: '#e2b84c', lab: '#fff3dc', panel: 'rgba(48,46,92,0.4)', ver: 'rgba(48,46,92,0.75)' } : CLAYED ? { btn: '#253677', hov: '#4467b8', act: '#de3a26', edge: '#f4ad08', lab: '#fff3dc', panel: 'rgba(20,32,80,0.38)', ver: 'rgba(20,32,80,0.7)' }
       : { btn: '#3a2070', hov: '#5a32a0', act: '#c9502a', edge: '#e8c060', lab: '#ffe2a0', panel: 'rgba(26,14,52,0.45)', ver: 'rgba(30,16,60,0.7)' };
     ctx.lineWidth = H * 0.005; ctx.strokeStyle = HUD.ver; ctx.strokeText('v' + VERSION + (SKIP ? ' · skip on' : ''), H * 0.024, H * 0.019);
     ctx.fillStyle = 'rgba(255,233,188,0.85)'; ctx.fillText('v' + VERSION + (SKIP ? ' · skip on' : ''), H * 0.024, H * 0.019);
@@ -1590,7 +1590,7 @@ function createGame(E) {
       const g = ctx.createLinearGradient(0, y, 0, y + h * 0.9); g.addColorStop(0, 'rgba(255,255,255,0.24)'); g.addColorStop(0.4, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.06)');
       ctx.fillStyle = g; ctx.fill();
     };
-    const scroll = CLAYED ? slab : (x, y, w, h, fill, edge) => {
+    const scroll = GUIDED ? slab : (x, y, w, h, fill, edge) => {
       const n = h * 0.3, path = (i) => { ctx.beginPath(); ctx.moveTo(x - n + i, y + i); ctx.lineTo(x + w + n - i, y + i); ctx.lineTo(x + w - i * 0.4, y + h / 2); ctx.lineTo(x + w + n - i, y + h - i); ctx.lineTo(x - n + i, y + h - i); ctx.lineTo(x + i * 0.4, y + h / 2); ctx.closePath(); };
       path(0); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = edge; ctx.lineWidth = Math.max(2, H * 0.0028); ctx.stroke();
       const i = Math.max(4, H * 0.006); ctx.beginPath(); ctx.moveTo(x + i, y + i); ctx.lineTo(x + w - i, y + i); ctx.moveTo(x + i, y + h - i); ctx.lineTo(x + w - i, y + h - i); ctx.lineWidth = Math.max(1, H * 0.0012); ctx.stroke();
@@ -1652,13 +1652,13 @@ function createGame(E) {
         titleBackdrop(sub, px, H * 0.62); ctx.fillStyle = '#ffe9bc';
         ctx.fillText(sub, W / 2, H * 0.62);
         if (BK.qs) row([{ label: 'Begin', fn: begin }], H * 0.53, W / 2, 1.5);
-        else { ctx.font = `700 ${H * 0.03}px ${FONT_TEXT}`; ctx.fillText('Getting questions from the backend…', W / 2, H * 0.53); }
+        else { if (WIZARD) { ctx.font = `700 ${H * 0.03}px ${FONT_TEXT}`; titleBackdrop('Getting questions from the backend…', H * 0.03, H * 0.53); ctx.fillStyle = '#ffe9bc'; } ctx.font = `700 ${H * 0.03}px ${FONT_TEXT}`; ctx.fillText('Getting questions from the backend…', W / 2, H * 0.53); }
       }
       const best = (saved.bestPct || {})[bestKey()];
       if (best && best.some((b) => b != null)) {
         const px = H * 0.022, label = 'Best: ' + PLAYED.map((i) => `${GAMES[i].name} ${best[i] == null ? '–' : best[i] + '%'}`).join(' · ');
         ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        titleBackdrop(label, px, H * 0.665); ctx.fillStyle = CLAYED ? HUD.btn : '#d8cfdf'; ctx.fillText(label, W / 2, H * 0.665);
+        titleBackdrop(label, px, H * 0.665); ctx.fillStyle = GUIDED ? HUD.btn : '#d8cfdf'; ctx.fillText(label, W / 2, H * 0.665);
       }
       return;
     }

@@ -1,4 +1,4 @@
-<!-- Development controls, only in the local test build (python3 build.py test): the course (?courseid=), the theme (?theme=pixie|dragon), which dummy student to test as (?studentid=, not a login), the stage to start at and the number of stages. -->
+<!-- Development controls, only in the local test build (python3 build.py test): the course (?courseid=), the theme (?theme=pixie|dragon|wizard), which dummy student to test as (?studentid=, not a login), the stage to start at and the number of stages. -->
 <style>
 .dev { border-style: dashed; }
 .dev output { color: var(--muted); font-size: 14px; }
@@ -16,7 +16,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
 (() => {
   const bar = document.createElement('div'), q = new URLSearchParams(location.search);
   bar.className = 'bar dev';
-  bar.innerHTML = '<label for="course">Course <select id="course" disabled></select></label><label for="theme">Theme <select id="theme"><option value="pixie">Pixie</option><option value="dragon">Dragon</option></select></label><label for="student">Test student <select id="student" disabled></select></label>'
+  bar.innerHTML = '<label for="course">Course <select id="course" disabled></select></label><label for="theme">Theme <select id="theme"><option value="pixie">Pixie</option><option value="dragon">Dragon</option><option value="wizard">Wizard</option></select></label><label for="student">Test student <select id="student" disabled></select></label>'
     + '<button type="button" id="reset" hidden>Reset progress</button><output for="student"></output>'
     + '<label for="stage" hidden>Stage <select id="stage"></select></label><label for="stages" hidden>Stages <select id="stages"></select></label>';
   document.querySelector('.page').append(bar);
@@ -27,7 +27,7 @@ window.BACKEND = { student: null, studentId: null, getPlan: () => null };
   // what the game does with the backend (src/backend.js): questions in, each answer saved
   addEventListener('backend', (e) => say(e.detail.text, e.detail.bad));
   // the theme (src/chapters.js): the page opens again in it, at the same place
-  const tsel = bar.querySelector('#theme'); tsel.value = q.get('theme') === 'dragon' ? 'dragon' : 'pixie';
+  const tsel = bar.querySelector('#theme'); tsel.value = ['dragon', 'wizard'].includes(q.get('theme')) ? q.get('theme') : 'pixie';
   tsel.addEventListener('change', () => go({ theme: tsel.value === 'pixie' ? '' : tsel.value }, []));
   // the student's saved playthrough goes, so the next climb starts afresh; learning history stays
   const reset = bar.querySelector('#reset');

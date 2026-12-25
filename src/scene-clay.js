@@ -20,8 +20,15 @@ const CLAY_SCENES = {
 };
 // is this chapter in clay? (its scenery is one of the clay worlds)
 const CLAYED = !!CLAY_SCENES[CH.scene];
-// the page's fonts: Fredoka for the clay chapters, the high-fantasy faces for the others
-const FONT_TITLE = CLAYED ? '"Fredoka"' : '"Texturina"', FONT_TEXT = CLAYED ? '"Fredoka"' : '"Alegreya"', FONT_CAPS = CLAYED ? '"Fredoka"' : '"Oswald"';
+// is it one of the Wizard theme's chapters (scene-wizard.js)?
+const WIZARD = /^wizard-/.test(CH.scene);
+// is there a dragon for a guide in place of the wisp? Then each island has a perch, a stair of stones to hop up, its own name
+// board and platform, and the camera makes room for the dragon. CLAYED is only about the material: the clay itself, and
+// everything moving on twos.
+const GUIDED = CLAYED || WIZARD;
+const poseT = (t) => (CLAYED ? CLAY.pose(t) : t);
+// the page's fonts: Fredoka for the clay and Wizard chapters, the high-fantasy faces for the others
+const FONT_TITLE = GUIDED ? '"Fredoka"' : '"Texturina"', FONT_TEXT = GUIDED ? '"Fredoka"' : '"Alegreya"', FONT_CAPS = GUIDED ? '"Fredoka"' : '"Oswald"';
 
 function clayLook(key) {
   const L = CLAY_WORLDS[key].look, C = CLAY_SCENES[key], T = C.props.targets;

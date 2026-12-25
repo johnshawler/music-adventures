@@ -24,7 +24,13 @@ function showRealmMap(stage, instSel) {
     // 5 Piano Key Tower: a tower with piano keys round it and a gold dome
     (c) => { c.fillRect(-0.4, -0.45, 0.8, 1.3); c.save(); c.fillStyle = '#f4ad08'; c.beginPath(); c.arc(0, -0.45, 0.42, Math.PI, 0); c.fill(); c.fillRect(-0.04, -1.0, 0.08, 0.2); for (let k = 0; k < 3; k++) { c.save(); c.translate(0, 0.6 - k * 0.38); c.rotate(-0.22); c.fillStyle = '#f8f4ec'; c.fillRect(-0.62, -0.08, 1.24, 0.16); c.fillStyle = '#1d1a22'; for (const q of [-2, -1, 1, 2]) c.fillRect(q * 0.22 - 0.04, -0.08, 0.08, 0.09); c.restore(); } c.restore(); },
   ];
-  const iconOf = (ch, i) => (THEME === 'dragon' ? [CLAY_COL[(ch.n - 1) % 5], CLAY_ICON[(ch.n - 1) % 5]] : [COL[i], ICON[i]]);
+  // the Wizard theme's landmarks, for the chapters it has
+  const WIZ = {
+    // 1 The Wizard School: a hall with a red roof beside a tower with a pointed purple one
+    'wizard-school': ['#b9b1c6', (c) => { c.fillRect(-0.85, 0.05, 1.0, 0.8); c.fillRect(0.2, -0.3, 0.5, 1.15); c.save(); c.fillStyle = '#a5343f'; c.beginPath(); c.moveTo(-1.0, 0.05); c.lineTo(-0.35, -0.5); c.lineTo(0.3, 0.05); c.fill();
+      c.fillStyle = '#4b4496'; c.beginPath(); c.moveTo(0.05, -0.3); c.lineTo(0.45, -1.05); c.lineTo(0.85, -0.3); c.fill(); c.fillStyle = '#ffd9a0'; c.beginPath(); c.arc(-0.35, 0.55, 0.15, Math.PI, 0); c.fill(); c.fillRect(-0.5, 0.55, 0.3, 0.3); c.fillRect(0.37, -0.05, 0.16, 0.24); c.restore(); }],
+  };
+  const iconOf = (ch, i) => (WIZ[ch.scene] || (THEME === 'dragon' ? [CLAY_COL[(ch.n - 1) % 5], CLAY_ICON[(ch.n - 1) % 5]] : [COL[i], ICON[i]]));
   // where each landmark sits: up to six in one row winding across the map, more in three rows snaking left, right, left
   const P12 = [[0.13, 0.8], [0.34, 0.84], [0.56, 0.8], [0.78, 0.83], [0.88, 0.57], [0.66, 0.53], [0.45, 0.57], [0.24, 0.53], [0.12, 0.29], [0.34, 0.25], [0.56, 0.3], [0.79, 0.25]];
   const COL = ['#6a5ad0', '#5a9a3c', '#d06a4a', '#4a8ad8', '#3aa0b0', '#a0703a', '#7a7a9a', '#4a90d0', '#c8963a', '#4a4a6a', '#c8402a', '#3a3a8a'];
@@ -69,8 +75,8 @@ function showRealmMap(stage, instSel) {
     P.forEach(([x, y], i) => { const X = x * W0, Y = y * H0; if (!i) ctx.moveTo(X, Y); else { const [px, py] = P[i - 1]; ctx.quadraticCurveTo((px + x) / 2 * W0 + (i % 4 === 0 ? (x > 0.5 ? 140 : -140) : 0), ((py + y) / 2) * H0 + (i % 4 === 0 ? 0 : 40 * (i % 2 ? 1 : -1)), X, Y); } });
     ctx.stroke(); ctx.restore();
     // the title
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.font = `700 64px ${FONT_TITLE}`; ctx.fillText('Music Adventures', W0 / 2, 64);
-    ctx.font = `${CLAYED ? 600 : 700} 28px ${FONT_TEXT}`; ctx.fillStyle = '#6a4a2a'; ctx.fillText([who, course, course || who ? 'choose a chapter' : 'Choose a chapter'].filter(Boolean).join(' · '), W0 / 2, 116);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = WIZARD ? '#4b4496' : CLAYED ? '#253677' : '#3a2070'; ctx.font = `700 64px ${FONT_TITLE}`; ctx.fillText('Music Adventures', W0 / 2, 64);
+    ctx.font = `${GUIDED ? 600 : 700} 28px ${FONT_TEXT}`; ctx.fillStyle = '#6a4a2a'; ctx.fillText([who, course, course || who ? 'choose a chapter' : 'Choose a chapter'].filter(Boolean).join(' · '), W0 / 2, 116);
     // the landmarks
     list.forEach((ch, i) => {
       const X = P[i][0] * W0, Y = P[i][1] * H0, R = hover === i ? 74 : 66, b = best(ch.n);
@@ -79,9 +85,9 @@ function showRealmMap(stage, instSel) {
       ctx.fillStyle = '#f8efd4'; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill(); ctx.shadowColor = 'transparent';
       ctx.lineWidth = hover === i ? 8 : 5; ctx.strokeStyle = hover === i ? '#f59a23' : '#8a6a2a'; ctx.stroke();
       ctx.save(); ctx.scale(R * 0.62, R * 0.62); const [col, icon] = iconOf(ch, i); ctx.fillStyle = ctx.strokeStyle = col; icon(ctx); ctx.restore();
-      ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.beginPath(); ctx.arc(-R * 0.74, -R * 0.74, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.font = `700 24px ${FONT_TITLE}`; ctx.fillText(String(ch.n), -R * 0.74, -R * 0.72);
-      ctx.fillStyle = '#2a1830'; ctx.font = `${CLAYED ? 600 : 700} 24px ${FONT_TEXT}`; ctx.fillText(ch.title, 0, R + 24);
-      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = `${CLAYED ? 500 : 700} 19px ${FONT_TEXT}`; ctx.fillText(b == null ? `Level ${ch.n}` : `Level ${ch.n} · best ${b}%`, 0, R + 50);
+      ctx.fillStyle = WIZARD ? '#4b4496' : CLAYED ? '#253677' : '#3a2070'; ctx.beginPath(); ctx.arc(-R * 0.74, -R * 0.74, 22, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe2a0'; ctx.font = `700 24px ${FONT_TITLE}`; ctx.fillText(String(ch.n), -R * 0.74, -R * 0.72);
+      ctx.fillStyle = '#2a1830'; ctx.font = `${GUIDED ? 600 : 700} 24px ${FONT_TEXT}`; ctx.fillText(ch.title, 0, R + 24);
+      ctx.fillStyle = b == null ? '#8a7a5a' : '#2f7a3a'; ctx.font = `${GUIDED ? 500 : 700} 19px ${FONT_TEXT}`; ctx.fillText(b == null ? `Level ${ch.n}` : `Level ${ch.n} · best ${b}%`, 0, R + 50);
       ctx.restore();
     });
   }

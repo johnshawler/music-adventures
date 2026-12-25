@@ -4,7 +4,7 @@
 // spot is the answer) is the key's number in the backend's fingering editor. Which gems a note needs is in realm-play.js.
 function makeCharts(THREE) {
   const mat = (color, metal, rough) => {
-    const m = new THREE.MeshStandardMaterial({ color, metalness: CLAYED ? 0 : metal, roughness: CLAYED ? 0.62 : rough, flatShading: !CLAYED, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ color, metalness: CLAYED ? 0 : metal, roughness: CLAYED ? 0.62 : rough, flatShading: !GUIDED, side: THREE.DoubleSide });
     if (CLAYED) CLAY.patch(m, { lite: true, tile: 1.2, bump: 0.005, lump: 0, marbleAmount: 0.3 });
     return m;
   };

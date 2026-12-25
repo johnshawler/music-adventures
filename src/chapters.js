@@ -169,14 +169,19 @@ const shownChapters = (levels) => CHAPTERS.slice(0, Math.max(1, Math.min(CHAPTER
 // The theme (?theme=, the local test build's Theme menu): Pixie, the low-poly realm, or Dragon, the clay realm with the dragon guide
 // (clay.js, clay-cast.js, clay-worlds.js, scene-clay.js). Dragon has five clay worlds; level n climbs world (n - 1) % 5 under
 // that world's name, and its finish keeps the light show of the Pixie chapter it stands in for (finale.js). Only the look
-// changes: the games, questions, scores and saved progress are the same in both.
-const THEME = params.get('theme') === 'dragon' ? 'dragon' : 'pixie';
+// changes: the games, questions, scores and saved progress are the same in all of them.
+// Wizard (scene-wizard.js) is being built a chapter at a time: a chapter in WIZARD_WORLDS has its own floating meadows and the
+// young wizard on a little green dragon as the guide; the others still show the Pixie realm.
+const THEME = ['dragon', 'wizard'].includes(params.get('theme')) ? params.get('theme') : 'pixie';
+const WIZARD_WORLDS = { 1: ['school', 'The Wizard School'] };   // chapter: [its key in WIZARD_SCENES (scene-wizard.js), its title]
 const CLAY_WORLD_LIST = [['metronome', 'Metronome Meadow'], ['volcano', 'Tuba Volcano'], ['drums', 'Drum Lagoon'], ['organ', 'Organ Glacier'], ['piano', 'Piano Key Tower']];
 if (THEME === 'dragon') {
   CHAPTERS.forEach((c) => { const [scene, title] = CLAY_WORLD_LIST[(c.n - 1) % 5]; c.show = c.scene; c.scene = scene; c.title = title; });
   document.documentElement.classList.add('dragon');
 }
+if (THEME === 'wizard') CHAPTERS.forEach((c) => { const w = WIZARD_WORLDS[c.n]; if (w) { c.show = c.scene; c.scene = 'wizard-' + w[0]; c.title = w[1]; } });
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
+if (/^wizard-/.test(CH.scene)) document.documentElement.classList.add('wizard');
 
 // every instrument, set up for this chapter: the unit's new notes, and the earlier units' notes for review
 const INST = UNITS.map((u) => {
