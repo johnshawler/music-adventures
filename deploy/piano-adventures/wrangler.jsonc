@@ -1,0 +1,14 @@
+{
+  // The "piano-adventures" Worker serves johnshawler.com/piano/: the Piano Adventures build from the piano-adventures
+  // branch. The page is public/piano/index.html, a copy of that branch's index.html (python3 build.py, then copy).
+  // /piano redirects to /piano/. Deploy: npx wrangler deploy, in this folder.
+  "name": "piano-adventures",
+  "account_id": "2d73d5268dae20c95060c5c73f540af4",
+  "compatibility_date": "2026-11-18",
+  "workers_dev": false,
+  "assets": { "directory": "public", "html_handling": "auto-trailing-slash", "not_found_handling": "none" },
+  "routes": [
+    { "pattern": "johnshawler.com/piano", "zone_name": "johnshawler.com" },
+    { "pattern": "johnshawler.com/piano/*", "zone_name": "johnshawler.com" }
+  ]
+}
