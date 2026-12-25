@@ -1,6 +1,6 @@
 // ================================================================ the game: rules, sound, input and the painted HUD
 function createGame(E) {
-  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump } = E;
+  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, RP, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump } = E;
   const LET = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const parseNote = (n) => { const m = /^([A-G])(#|b)?(-?\d)$/.exec(n), acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
     return { name: n, letter: m[1], acc, oct, step: LET[m[1]] + 7 * oct, midi: 12 * (oct + 1) + SEMI[m[1]] + acc }; };
@@ -87,7 +87,10 @@ function createGame(E) {
     right: () => { const u = st.sub; sig('onRight', st.stop, { note: u && u.n ? concert(u.n) : null, written: u && u.n ? u.n.name : null, term: u && u.kind === 'terms' ? TERMS[u.ti] : null, kind: u && u.kind }); snd.play('ding', { gain: 0.32, f: 'Bb5' }); snd.play('ding', { gain: 0.22, f: 'F6' }, now() + 0.08); },
     wrong: () => { sig('onWrong', st.stop); snd.play('thud', { gain: 0.4, f: 120 }); kit && kit.tone(now(), { f: 'D3', type: 'triangle', dur: 0.4, gain: 0.08, filter: 'lowpass', f2: 900 }); },
   };
-  if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });   // the scenery may make sounds of its own
+  if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });
+  // Piano Adventures' Practice and Perform islands (src/piano.js)
+  const PIA = pianoPlay({ RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, text, CINZEL, CINZEL_B, saved, persist,
+    mark: (c) => mark(c), finishStop: () => finishStop() });   // the scenery may make sounds of its own
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
   function ambient() {
@@ -120,8 +123,8 @@ function createGame(E) {
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, anon: false, noInst: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
-  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', window.LEGACY_KEY_CLIMB ? 'name_keysigs' : 'keysig_effect', 'read_solfege', 'read_intervals', null, 'name_keysigs'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
-  const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys', 'solfege', 'intervals', null, 'namekey'];
+  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', window.LEGACY_KEY_CLIMB ? 'name_keysigs' : 'keysig_effect', 'read_solfege', 'read_intervals', null, 'name_keysigs', 'piano_practice', 'piano_perform'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
+  const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys', 'solfege', 'intervals', null, 'namekey', 'pianoA', 'pianoB'];
   const STUCK = !!window.HOLD;   // the page can't play this level at all (stages.js, realm-game.js): keep its reason on the title
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
@@ -171,6 +174,7 @@ function createGame(E) {
       if (g === 4) return termOf(q.term);
       if (g === 5 || g === 9) return Number.isInteger(q.signature) && Math.abs(q.signature) <= 7 && (g === 5 && !window.LEGACY_KEY_CLIMB || q.mode === 'major' || q.mode === 'minor') && q.clef in KEYPOS ? { sig: q.signature, mode: q.mode, clef: q.clef } : null;
       if (g === 6 || g === 7) return quizOf(g, q);
+      if (g === 10 || g === 11) return PIA.lesson(q);
       // the backend writes sharps as Fs4; flats already come as Bb4
       const n = noteOf(q.note);
       return g === 1 && !canFinger(n) ? null : n;
@@ -207,7 +211,7 @@ function createGame(E) {
         st.stopRes[j] = r;
         const m = st.stopMarks[j], t = st.tallies[gameOf(j)], saved = Array.isArray(rs.marks) && rs.marks[j];
         if (saved && Number.isFinite(saved.c) && Number.isFinite(saved.n) && saved.n > 0 && saved.c >= 0 && saved.c <= saved.n) { m.c = saved.c / saved.n; m.n = 1; }   // (older climbs counted every rhythm note)
-        else { m.c = r ? 1 : 0; m.n = 1; } // Older saved climbs contain only correct/incorrect results.
+        else if (!GAMES[gameOf(j)].unscored) { m.c = r ? 1 : 0; m.n = 1; } // Older saved climbs contain only correct/incorrect results.
         t.c += m.c; t.n += m.n; st.reach = Math.max(st.reach, j);
       });
       LINK.tell('Picked up the saved climb where it stopped.');
@@ -304,7 +308,7 @@ function createGame(E) {
       for (let j = 0; j < NS; j++) {
         const b = Array.isArray(c.best) ? c.best[j] : null, m = Array.isArray(c.marks) ? c.marks[j] : null, r = c.results[j];
         if (b && b.c >= 0 && b.c <= 1) was[j] = { c: +b.c, ok: !!b.ok };
-        else if (r != null) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
+        else if (r != null && !GAMES[gameOf(j)].unscored) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
       }
     } else if (!c) {
       // a playthrough that kept only the level's outcomes (see restoreLevelSummary)
@@ -419,7 +423,7 @@ function createGame(E) {
     st.events = []; st.fly = null; st.sub = null; say('');
     st.tallies = GAMES.map(() => ({ c: 0, n: 0 })); st.skipped = GAMES.map(() => false); st.stopRes = new Array(NS).fill(null); st.stop = 0;
     st.stopMarks = Array.from({ length: NS }, () => ({ c: 0, n: 0 })); st.reach = 0;
-    st.seqs = { finger: [], write: [], read: [], terms: [], keys: [], solfege: [], intervals: [], namekey: [] }; st.rhythmPrev = '';   // filled from the backend (fromBackend)
+    st.seqs = { finger: [], write: [], read: [], terms: [], keys: [], solfege: [], intervals: [], namekey: [], pianoA: [], pianoB: [] }; st.rhythmPrev = '';   // filled from the backend (fromBackend)
     st.rhy = []; st.bq = GAMES.map(() => []); st.began = new Set(); BK.climb++;
     G.doneAt = new Array(NS).fill(-1); G.endTau = -1; G.finAt = null; G.summaryFade = 0; G.summitFinished = false;
     resetTiles(); PLAYED.forEach((g, k) => placeProps(g, k));
@@ -540,7 +544,7 @@ function createGame(E) {
     G.mode = 'play'; G.island = j; G.tau = hold(j); st.stop = j; st.q = lapOf(j); st.captionAt = G.t; say('');
     st.reach = Math.max(st.reach, j); st.began.add(j); histAt(j); playing(j);
     wispTo(restOf(j), 0.6, 0.2); sig('onStop', j);
-    if (GAMES[g].soon) setupSoon(); else [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys, setupQuiz, setupQuiz, null, setupNameKey][g]();
+    if (GAMES[g].soon) setupSoon(); else [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys, setupQuiz, setupQuiz, null, setupNameKey, () => PIA.setup(10), () => PIA.setup(11)][g]();
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
@@ -1478,7 +1482,7 @@ function createGame(E) {
     WS.free = false; WS.pos.copy(k ? P[k - 1].pos : s.from).lerp(p.pos, e); WS.pos.y += p.lift * Math.sin(e * Math.PI);
   }
   function frame(t) {
-    G.t = t; pair.g = t; pair.a = AC ? now() : null; ambient(); moveKeys();
+    G.t = t; pair.g = t; pair.a = AC ? now() : null; ambient(); moveKeys(); PIA.frame();
     { const s = st.sub; if (s && s.kind === 'rhythm' && s.path && (s.phase === 'count' || s.phase === 'tap' || s.phase === 'listen')) wispOnBeat(s); }
     for (let i = 0; i < st.events.length; i++) { const e = st.events[i]; if (t >= e.t) { st.events.splice(i--, 1); e.fn(); } }
     if (st.fly) {
@@ -1533,6 +1537,7 @@ function createGame(E) {
     else if (p.kind === 'signote') touchSigNote(p.k);
     else if (p.kind === 'key') pickKey(p.k);
     else if (p.kind === 'quiz') pickQuiz(p.k);
+    else if (p.kind === 'pkey') PIA.press(p.midi, stamp);
   }
   function keydown(e) {
     const s = st.sub, k = e.key;
@@ -1555,6 +1560,7 @@ function createGame(E) {
     else if (s.kind === 'namekey' && /^[1-4]$/.test(k)) pickKey(+k - 1);
     else if (s.kind === 'quiz' && /^[1-5]$/.test(k)) pickQuiz(+k - 1);
     else if (s.kind === 'soon' && k === 'Enter') { e.preventDefault(); finishStop(); }
+    else if (s.kind === 'piano') PIA.key(e);
   }
 
   // ---------------------------------------------------------------- the painted HUD (on the stage's overlay layer)
@@ -1625,7 +1631,7 @@ function createGame(E) {
     const strip = (text, big, alpha) => {
       if (alpha <= 0) return;
       ctx.globalAlpha = alpha;
-      const px = H * 0.042, y = H * 0.925;
+      const px = H * 0.042, y = G.mode === 'play' && st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.05) : H * 0.925;   // (above the piano's keyboard)
       ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + px * 1.5;
       scroll(W / 2 - w / 2, y - px * 0.92, w, px * 1.84, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(text, W / 2, y + px * 0.04);
@@ -1674,7 +1680,7 @@ function createGame(E) {
       {
         // one dot per island, a row for each climb of the games (one column per game), sized for a fingertip;
         // any island already reached can be touched to go back to it
-        const SP = H * 0.068, R0 = H * 0.02, gx = H * 0.075, gy = H * 0.14;
+        const SP = H * Math.min(0.068, 0.6 / ROUNDS), R0 = SP * 0.29, gx = H * 0.075, gy = H * 0.14;
         ctx.fillStyle = HUD.panel; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
         const current = displayStop();
         for (let k = 0; k < NS; k++) {
@@ -1686,7 +1692,7 @@ function createGame(E) {
         // island caption on arrival, then the game's own words at the bottom
         const ca = Math.min(K.seg(t, st.captionAt, st.captionAt + 0.3), 1 - K.seg(t, st.captionAt + 2.4, st.captionAt + 2.7));
         strip(`${GAMES[gameOf(G.island)].line} · ${lapOf(G.island) + 1} of ${roundsOf(gameOf(G.island))}`, null, ca);
-        if (ca <= 0 && st.msg) ribbon(st.msg, H * 0.93, H * 0.03, W * 0.7, st.msgKind);
+        if (ca <= 0 && st.msg) ribbon(st.msg, st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.045) : H * 0.93, H * 0.03, W * 0.7, st.msgKind);   // (the piano's keyboard fills the bottom)
         const s = st.sub, col = (list) => list.forEach((b, k) => row([b], H * (0.07 + k * 0.08), W * 0.895));
         if (s && s.kind === 'rhythm') {
           const busy = s.phase !== 'ready' && s.phase !== 'result';
@@ -1700,6 +1706,8 @@ function createGame(E) {
           col([{ label: 'Check', fn: checkWrite, off: s.locked }]);
         } else if (s && s.kind === 'keys') {
           col([{ label: 'Check', fn: checkKeys, off: s.locked }]);
+        } else if (s && s.kind === 'piano') {
+          col(PIA.buttons());
         } else if (s && s.kind === 'soon') {
           col([{ label: st.stop < NS - 1 ? 'Next island' : 'Finish', fn: finishStop }]);
         }

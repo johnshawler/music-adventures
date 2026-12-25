@@ -16,7 +16,8 @@ const STAGES_MAX = 24;
 // in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there. A game with off: true is kept in
 // the code but gets no island. The two key games have independent activity identifiers.
 const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols',
-  'key-signatures': 'keysig_effect', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'name_keysigs' };
+  'key-signatures': 'keysig_effect', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'name_keysigs',
+  'piano-practice': 'piano_practice', 'piano-perform': 'piano_perform' };
 async function playedGames(games) {
   const all = games.map((_, i) => i).filter((i) => !games[i].off), built = all.filter((i) => !games[i].soon);
   if (!params.has('ch')) return built;

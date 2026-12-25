@@ -5,7 +5,7 @@
 {
   const VERSION = 54; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
-  const TITLE = 'Music Adventures';
+  const TITLE = PIANO ? 'Piano Adventures' : 'Music Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
   // (on a climb only: the map fills its menu itself, src/realm-tail.js)
   const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 10000))]);
@@ -31,6 +31,9 @@
     { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
     // Name the Key and Key Signatures each follow their own course activity.
     { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    // Piano Adventures (src/piano.js): each lesson is played out of time, then in time
+    { key: 'piano-practice', name: 'Practice', line: 'Play the lesson out of time: the music waits for you', rounds: 10, unscored: true },   // (never scored)
+    { key: 'piano-perform', name: 'Perform', line: 'Play the lesson in time with the metronome', rounds: 10 },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -761,6 +764,9 @@
         restLocal[i] = [2.9, PY + 1.35, 1.1];
       }
 
+      // ---- Piano Adventures: Practice and Perform, a music stand and a keyboard (src/piano.js)
+      const RP = pianoRig({ GAMES, props, restLocal, anims, add, group, box, glowing, staff, text, label, pickable, clear, gly, M, C, U, K, THREE, S, PY, PW, PH, DAIS, CINZEL, CINZEL_B });
+
       // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
       GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
       isl.forEach((b) => {
@@ -1037,7 +1043,7 @@
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, RP, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {

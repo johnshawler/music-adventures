@@ -9,7 +9,7 @@
 const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the local test build's course menu reads it (src/dev-students.html)
-const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
+const SAVE_KEY = PIANO ? 'piano-adv' : COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
 const UNITS = /*UNITS_DATA*/[];
 const SCENE_REG = {};   // each chapter's scenery file registers itself here: SCENE_REG[name] = { look, make }   // per instrument: { key, name, clef, family, units: [[notes of unit 1], …[unit 12]] } (the fingerings come from the backend: LINK.fingerings)
 
@@ -175,6 +175,15 @@ const CLAY_WORLD_LIST = [['metronome', 'Metronome Meadow'], ['volcano', 'Tuba Vo
 if (THEME === 'dragon') {
   CHAPTERS.forEach((c) => { const [scene, title] = CLAY_WORLD_LIST[(c.n - 1) % 5]; c.show = c.scene; c.scene = scene; c.title = title; });
   document.documentElement.classList.add('dragon');
+}
+// Piano Adventures (src/piano-link.js): a level for each key of the piano lessons, each named for its key, and the piano as the
+// only instrument (its notes for each level are the notes of that key's lessons)
+if (PIANO) {
+  const W = window.PA.Curriculum.WORLDS, C = window.PA.Curriculum;
+  CHAPTERS.forEach((c) => { const w = W[c.n - 1]; if (w) c.title = `${w.name}: ${c.title}`; });
+  const name = (n) => n.letter + n.acc + n.octave;
+  UNITS.splice(0, UNITS.length, { key: 'piano', name: 'Piano', clef: 'treble', family: 'piano',
+    units: Array.from({ length: 12 }, (_, i) => (W[i] ? [...new Set([].concat(...W[i].levels.map((l) => C.parseLevel(l).notes.map(name))))] : [])) });
 }
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 

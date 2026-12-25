@@ -6,7 +6,7 @@
 <style>body{margin:0}[hidden]{display:none!important}</style>
 </head>
 <body>
-<title>Music Adventures</title>
+<title>Piano Adventures</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Oswald:wght@500;700&family=Texturina:wght@700&family=Alegreya:wght@500;700&display=swap">
 <style>
@@ -52,7 +52,7 @@ button.icon[hidden] { display: none; }
 button[hidden] { display: none; }
 </style>
 <div class="page">
-  <div class="stage"><canvas id="view" width="1280" height="720" tabindex="0" aria-label="Music Adventures. Click the objects on each island to play."></canvas><div class="note" id="note">Building the realm…</div></div>
+  <div class="stage"><canvas id="view" width="1280" height="720" tabindex="0" aria-label="Piano Adventures. Click the objects on each island to play."></canvas><div class="note" id="note">Building the realm…</div></div>
   <div class="bar">
     <label for="chapter">Chapter <select id="chapter"></select></label>
     <label for="inst">Instrument <select id="inst"></select></label>
@@ -78,6 +78,314 @@ if ( ! BACKEND_HOST.includes('thetamusic.com')) {
 const BACKEND = BACKEND_HOST + '/ssi/tachikawa/ostest/backend/api/'; // Backend API base URL.
 const DEFAULT_COURSE_ID = 1;
 const FINGERINGS = BACKEND_HOST + '/ssi/tachikawa/exercise/php/fingerpositions.php'; // Where the fingering editor's data is read from.
+// Piano Adventures (the piano-adventures branch): the piano course, built from the lessons in src/piano-curriculum.js,
+// with src/piano-link.js in place of the course backend (which has no piano course). false builds Piano Adventures.
+const PIANO = true;
+
+/* Piano Adventures — the lessons, copied unchanged (apart from this line) from johnshawler/piano-quest js/curriculum.js.
+ *
+ * Four lands, one per key: C, F, G and B-flat major. Every exercise is for the
+ * right hand alone and stays inside its key (no accidentals beyond the key
+ * signature), so each land trains the ear and the hand in one tonality.
+ *
+ * Music notation, one token per note, bars separated by "|":
+ *   <pitch><duration>[/finger]
+ *   pitch     C4, Bb4, F#5 ...   (R = rest)
+ *   duration  w whole (4)  H dotted half (3)  h half (2)
+ *             Q dotted quarter (1.5)  q quarter (1)  e eighth (0.5)
+ *   finger    1 (thumb) to 5 (little finger). Unmarked notes take their finger
+ *             from the last marked note, one finger per scale step.
+ */
+(function (root) {
+  'use strict';
+
+  const DUR = { w: 4, H: 3, h: 2, Q: 1.5, q: 1, e: 0.5 };
+  const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const LETTER_IDX = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
+
+  const WORLDS = [
+    {
+      id: 'C', name: 'C Major', short: 'C', land: 'Sunrise Meadow', color: '#f28c0f', tint: '#fff1d9',
+      accidentals: [], scale: [0, 2, 4, 5, 7, 9, 11],
+      blurb: 'No sharps and no flats. Every note is a white key.',
+      levels: [
+        {
+          id: 'c1', title: 'Three Stepping Stones', kind: 'exercise', skill: 'Steps on C, D, E', fingers: 'all', time: [4, 4],
+          tip: 'Find Middle C (the dotted key) and rest your thumb on it. Fingers 1, 2, 3 play C, D, E.',
+          music: 'C4q/1 D4q E4h | E4q D4q C4h | C4q D4q E4q D4q | C4w | E4q E4q D4q D4q | C4q D4q E4h | E4q D4q C4q D4q | C4w',
+        },
+        {
+          id: 'c2', title: 'Hot Cross Buns', kind: 'song', credit: 'Traditional', skill: 'A first tune on three notes', fingers: 'all', time: [4, 4],
+          tip: 'Same three keys, now a real tune. It starts on E with finger 3.',
+          music: 'E4q/3 D4q C4h | E4q D4q C4h | C4q C4q C4q C4q | D4q D4q D4q D4q | E4q D4q C4h',
+        },
+        {
+          id: 'c3', title: 'Five-Finger Trail', kind: 'exercise', skill: 'C position: C D E F G', fingers: 'first', time: [4, 4],
+          tip: 'One finger per key: C D E F G under fingers 1 2 3 4 5. Keep your hand still and let the fingers walk.',
+          music: 'C4q/1 D4q E4q F4q | G4w | G4q F4q E4q D4q | C4w | E4q D4q C4q D4q | E4q F4q G4h | G4q F4q E4q D4q | C4w',
+        },
+        {
+          id: 'c4', title: 'Skipping Stones', kind: 'exercise', skill: 'Skips: the C chord (C E G)', fingers: 'first', time: [4, 4],
+          tip: 'A skip jumps over one key and one finger. C, E, G with fingers 1, 3, 5 make the C chord.',
+          music: 'C4q/1 E4q G4h | G4q E4q C4h | C4q E4q G4q E4q | C4w | E4q G4q E4h | D4q F4q D4h | C4q E4q G4q E4q | C4w',
+        },
+        {
+          id: 'c5', title: 'Mary Had a Little Lamb', kind: 'song', credit: 'Traditional', skill: 'Steps and one skip', fingers: 'first', time: [4, 4],
+          tip: 'Mostly steps, with one skip up to G. Read ahead while you hold the long notes.',
+          music: 'E4q/3 D4q C4q D4q | E4q E4q E4h | D4q D4q D4h | E4q G4q G4h | E4q D4q C4q D4q | E4q E4q E4q E4q | D4q D4q E4q D4q | C4w',
+        },
+        {
+          id: 'c6', title: 'Hill and Valley', kind: 'exercise', skill: 'Mixing steps, skips and long notes', fingers: 'first', time: [4, 4],
+          tip: 'Half notes last two beats, whole notes four. The first phrase asks a question; the second answers on C.',
+          music: 'C4h/1 E4q G4q | F4q E4q D4h | E4q F4q G4q E4q | D4w | C4h E4q G4q | F4q E4q D4h | E4q G4q F4q D4q | C4w',
+        },
+        {
+          id: 'c7', title: 'Lightly Row', kind: 'song', credit: 'Traditional', skill: 'A longer tune in C position', fingers: 'first', time: [4, 4],
+          tip: 'Start on G with finger 5. The tune drifts down to C and climbs back up the chord.',
+          music: 'G4q/5 E4q E4h | F4q D4q D4h | C4q D4q E4q F4q | G4q G4q G4h | G4q E4q E4h | F4q D4q D4h | C4q E4q G4q G4q | C4w',
+        },
+        {
+          id: 'c8', title: 'Lantern Waltz', kind: 'exercise', skill: 'Three beats in a bar', fingers: 'first', time: [3, 4],
+          tip: 'A waltz counts 1-2-3. A dotted half note fills the whole bar: hold it for three beats.',
+          music: 'C4q/1 E4q G4q | G4H | F4q E4q D4q | E4H | C4q E4q G4q | G4H | F4q E4q D4q | C4H',
+        },
+        {
+          id: 'c9', title: 'C Major Scale Climb', kind: 'scale', skill: 'The full scale, thumb tucking under', fingers: 'all', time: [4, 4],
+          tip: 'After finger 3 plays E, tuck your thumb under to F. Coming down, finger 3 crosses over the thumb to E.',
+          music: 'C4h/1 D4h/2 | E4h/3 F4h/1 | G4h/2 A4h/3 | B4h/4 C5h/5 | C5h/5 B4h/4 | A4h/3 G4h/2 | F4h/1 E4h/3 | D4h/2 C4h/1 | ' +
+            'C4q/1 D4q/2 E4q/3 F4q/1 | G4q/2 A4q/3 B4q/4 C5q/5 | C5q/5 B4q/4 A4q/3 G4q/2 | F4q/1 E4q/3 D4h/2 | C4w/1',
+        },
+        {
+          id: 'c10', title: 'Jingle Bells', kind: 'quest', credit: 'James Pierpont, 1857', skill: 'Key Quest: everything in C position', fingers: 'first', time: [4, 4],
+          tip: 'Your C major finale. Repeated notes need a light, bouncy finger. Finish it to open F major.',
+          music: 'E4q/3 E4q E4h | E4q E4q E4h | E4q G4q C4q D4q | E4w | F4q F4q F4q F4q | F4q E4q E4q E4q | E4q D4q D4q E4q | D4h G4h | ' +
+            'E4q E4q E4h | E4q E4q E4h | E4q G4q C4q D4q | E4w | F4q F4q F4q F4q | F4q E4q E4q E4q | G4q G4q F4q D4q | C4w',
+        },
+      ],
+    },
+    {
+      id: 'F', name: 'F Major', short: 'F', land: 'Fern Forest', color: '#0b93a0', tint: '#d9f2f4',
+      accidentals: ['Bb'], scale: [5, 7, 9, 10, 0, 2, 4],
+      blurb: 'One flat. Every B is played as B♭, the black key just left of B.',
+      levels: [
+        {
+          id: 'f1', title: 'Meet B-flat', kind: 'exercise', skill: 'F position: F G A B♭ C', fingers: 'all', time: [4, 4],
+          tip: 'Thumb on F. The flat sign at the start of the staff means every B is B♭: finger 4 reaches up to the black key.',
+          music: 'F4q/1 G4q A4h | A4q Bb4q C5h | C5q Bb4q A4q G4q | F4w | A4q Bb4q A4q G4q | A4q Bb4q C5h | C5q Bb4q A4q G4q | F4w',
+        },
+        {
+          id: 'f2', title: 'Fern Hops', kind: 'exercise', skill: 'Skips: the F chord (F A C)', fingers: 'all', time: [4, 4],
+          tip: 'F, A, C with fingers 1, 3, 5 make the F chord. Finger 4 still waits on B♭ for the skips from G.',
+          music: 'F4q/1 A4q C5h | C5q A4q F4h | G4q Bb4q A4q C5q | A4w | F4q A4q C5h | C5q A4q F4h | G4q Bb4q A4q G4q | F4w',
+        },
+        {
+          id: 'f3', title: 'Go Tell Aunt Rhody', kind: 'song', credit: 'Traditional', skill: 'A tune in F position', fingers: 'first', time: [4, 4],
+          tip: 'Start on A with finger 3. Watch for the skip from G up to B♭ in the third bar.',
+          music: 'A4h/3 A4q G4q | F4h F4h | G4h G4q Bb4q | A4q G4q F4h | C5h C5q Bb4q | A4h A4h | G4q F4q G4q A4q | F4w',
+        },
+        {
+          id: 'f4', title: 'River Waltz', kind: 'exercise', skill: 'Waltz time in F', fingers: 'first', time: [3, 4],
+          tip: 'Count 1-2-3 and lean gently on beat one. The long notes are where the river slows down.',
+          music: 'A4h/3 C5q | Bb4h G4q | A4q G4q F4q | G4H | A4h C5q | Bb4h G4q | G4q A4q G4q | F4H',
+        },
+        {
+          id: 'f5', title: 'Largo', kind: 'song', credit: 'Antonín Dvořák, from the New World Symphony', skill: 'A singing melody', fingers: 'first', time: [4, 4],
+          tip: 'A slow, singing theme. Hold each long note for its full length and connect the notes smoothly.',
+          music: 'A4q/3 C5q C5h | A4q G4q F4h | G4q A4q C5q A4q | G4w | A4q C5q C5h | A4q G4q F4h | G4q A4q G4q F4q | F4w',
+        },
+        {
+          id: 'f6', title: 'F Major Scale Climb', kind: 'scale', skill: 'The full scale: four fingers, then thumb', fingers: 'all', time: [4, 4],
+          tip: 'This scale uses fingers 1 2 3 4, then the thumb tucks under to C. Finger 4 lands on B♭ every time.',
+          music: 'F4h/1 G4h/2 | A4h/3 Bb4h/4 | C5h/1 D5h/2 | E5h/3 F5h/4 | F5h/4 E5h/3 | D5h/2 C5h/1 | Bb4h/4 A4h/3 | G4h/2 F4h/1 | ' +
+            'F4q/1 G4q/2 A4q/3 Bb4q/4 | C5q/1 D5q/2 E5q/3 F5q/4 | F5q/4 E5q/3 D5q/2 C5q/1 | Bb4q/4 A4q/3 G4h/2 | F4w/1',
+        },
+        {
+          id: 'f7', title: 'Running Brook', kind: 'exercise', skill: 'Eighth notes: two to a beat', fingers: 'first', time: [4, 4],
+          tip: 'Joined notes are eighth notes. Two of them fit in one beat: say "run-ning" for each pair.',
+          music: 'F4e/1 G4e A4q G4e A4e Bb4q | A4e Bb4e C5q C5h | C5e Bb4e A4q Bb4e A4e G4q | A4q G4q F4h | ' +
+            'F4e G4e A4q G4e A4e Bb4q | A4e Bb4e C5q C5h | C5e Bb4e A4e G4e A4q G4q | F4w',
+        },
+        {
+          id: 'f8', title: 'When the Saints Go Marching In', kind: 'quest', credit: 'Traditional', skill: 'Key Quest: rests and long notes', fingers: 'first', time: [4, 4],
+          tip: 'Your F major finale. The squiggle is a quarter rest: one beat of silence before each phrase. Finish it to open G major.',
+          music: 'Rq F4q/1 A4q Bb4q | C5w | Rq F4q A4q Bb4q | C5w | Rq F4q A4q Bb4q | C5h A4h | F4h A4h | G4w | ' +
+            'Rq A4q A4q G4q | F4H F4q | A4h C5h | C5h Bb4h | Rh A4q Bb4q | C5h A4h | F4h G4h | F4w',
+        },
+      ],
+    },
+    {
+      id: 'G', name: 'G Major', short: 'G', land: 'Glacier Lake', color: '#2b7fe0', tint: '#e0eeff',
+      accidentals: ['F#'], scale: [7, 9, 11, 0, 2, 4, 6],
+      blurb: 'One sharp. Every F is played as F♯, the black key just right of F.',
+      levels: [
+        {
+          id: 'g1', title: 'Lakeside Walk', kind: 'exercise', skill: 'G position: G A B C D', fingers: 'all', time: [4, 4],
+          tip: 'Move your thumb up to G. Fingers 1 to 5 now cover G A B C D, all white keys.',
+          music: 'G4q/1 A4q B4h | B4q C5q D5h | D5q C5q B4q A4q | G4w | B4q A4q G4q A4q | B4q C5q D5h | D5q C5q B4q A4q | G4w',
+        },
+        {
+          id: 'g2', title: 'Ice Hops', kind: 'exercise', skill: 'Skips: the G chord (G B D)', fingers: 'all', time: [4, 4],
+          tip: 'G, B, D with fingers 1, 3, 5 make the G chord. Listen for the question in bar 4 and the answer in bar 8.',
+          music: 'G4q/1 B4q D5q B4q | G4h D5h | C5q A4q B4q G4q | A4w | G4q B4q D5q B4q | G4h D5h | C5q A4q B4q A4q | G4w',
+        },
+        {
+          id: 'g3', title: "J'ai du bon tabac", kind: 'song', credit: 'French traditional', skill: 'A tune in G position', fingers: 'first', time: [4, 4],
+          tip: 'A French folk tune that walks up from G. The half notes come in pairs: count two beats for each.',
+          music: 'G4q/1 A4q B4q G4q | A4h A4q B4q | C5h C5h | B4h B4h | G4q A4q B4q G4q | A4h A4q B4q | C5h D5h | G4w',
+        },
+        {
+          id: 'g4', title: 'Meet F-sharp', kind: 'exercise', skill: 'Low position: D E F♯ G A', fingers: 'all', time: [4, 4],
+          tip: 'Slide down so your thumb sits on D. Finger 3 plays F♯, the black key, and finger 4 plays G. F♯ always wants to step up to G.',
+          music: 'G4q/4 F#4q G4h | A4q G4q F#4h | E4q F#4q G4q A4q | G4w | D4q E4q F#4q G4q | A4h F#4h | G4q F#4q E4q F#4q | G4w',
+        },
+        {
+          id: 'g5', title: 'Skipping Rhythm', kind: 'exercise', skill: 'Dotted quarter and eighth', fingers: 'first', time: [4, 4],
+          tip: 'Back to G position. A dotted quarter lasts a beat and a half, and the eighth after it is quick: "long - short long".',
+          music: 'G4Q/1 A4e B4h | B4Q C5e D5h | D5Q C5e B4q A4q | G4w | B4Q A4e G4h | A4Q B4e C5h | D5Q C5e B4q A4q | G4w',
+        },
+        {
+          id: 'g6', title: 'Ode to Joy', kind: 'song', credit: 'Ludwig van Beethoven', skill: 'A famous theme with dotted rhythm', fingers: 'first', time: [4, 4],
+          tip: 'Start on B with finger 3. The dotted rhythm you just learned closes each phrase.',
+          music: 'B4q/3 B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | B4Q A4e A4h | B4q B4q C5q D5q | D5q C5q B4q A4q | G4q G4q A4q B4q | A4Q G4e G4h',
+        },
+        {
+          id: 'g7', title: 'G Major Scale Climb', kind: 'scale', skill: 'The full scale, with F♯ near the top', fingers: 'all', time: [4, 4],
+          tip: 'Same fingering as C major: tuck the thumb under after finger 3. Finger 4 plays F♯ just before the top G.',
+          music: 'G4h/1 A4h/2 | B4h/3 C5h/1 | D5h/2 E5h/3 | F#5h/4 G5h/5 | G5h/5 F#5h/4 | E5h/3 D5h/2 | C5h/1 B4h/3 | A4h/2 G4h/1 | ' +
+            'G4q/1 A4q/2 B4q/3 C5q/1 | D5q/2 E5q/3 F#5q/4 G5q/5 | G5q/5 F#5q/4 E5q/3 D5q/2 | C5q/1 B4q/3 A4h/2 | G4w/1',
+        },
+        {
+          id: 'g8', title: 'Au clair de la lune', kind: 'quest', credit: 'French traditional', skill: 'Key Quest: changing hand position', fingers: 'first', time: [4, 4],
+          tip: 'Your G major finale. In the middle section your hand moves down: put finger 5 on A, then move back to G for the ending. Finish it to open B♭ major.',
+          music: 'G4q/1 G4q G4q A4q | B4h A4h | G4q B4q A4q A4q | G4w | G4q/1 G4q G4q A4q | B4h A4h | G4q B4q A4q A4q | G4w | ' +
+            'A4q/5 A4q A4q A4q | E4h/2 E4h | A4q/5 G4q F#4q E4q | D4w/1 | G4q/1 G4q G4q A4q | B4h A4h | G4q B4q A4q A4q | G4w',
+        },
+      ],
+    },
+    {
+      id: 'Bb', name: 'B♭ Major', short: 'B♭', land: 'Twilight Peaks', color: '#8a4fd8', tint: '#eee3ff',
+      accidentals: ['Bb', 'Eb'], scale: [10, 0, 2, 3, 5, 7, 9],
+      blurb: 'Two flats. Every B is B♭ and every E is E♭.',
+      levels: [
+        {
+          id: 'b1', title: 'Twilight Steps', kind: 'exercise', skill: 'B♭ position: B♭ C D E♭ F', fingers: 'all', time: [4, 4],
+          tip: 'Thumb on the B♭ just below Middle C. Finger 4 plays the other black key, E♭. Two flats in the key signature: B♭ and E♭.',
+          music: 'Bb3q/1 C4q D4h | D4q Eb4q F4h | F4q Eb4q D4q C4q | Bb3w | D4q Eb4q D4q C4q | D4q Eb4q F4h | F4q Eb4q D4q C4q | Bb3w',
+        },
+        {
+          id: 'b2', title: 'Peak Hops', kind: 'exercise', skill: 'Skips: the B♭ chord (B♭ D F)', fingers: 'all', time: [4, 4],
+          tip: 'B♭, D, F with fingers 1, 3, 5 make the B♭ chord. Keep your hand forward so the thumb reaches its black key easily.',
+          music: 'Bb3h/1 D4q F4q | F4h D4h | C4q Eb4q C4q Eb4q | D4w | Bb3h D4q F4q | F4h D4h | Eb4q C4q D4q C4q | Bb3w',
+        },
+        {
+          id: 'b3', title: 'Buzz, Buzz, Buzz', kind: 'song', credit: 'German traditional', skill: 'A tune in B♭ position', fingers: 'first', time: [4, 4],
+          tip: 'A bee tune that starts at the top on F with finger 5. The middle bars repeat the same four-note shape.',
+          music: 'F4h/5 Eb4h | D4w | C4q D4q Eb4q C4q | Bb3w | D4q Eb4q F4q D4q | C4q D4q Eb4q C4q | D4q Eb4q F4q D4q | C4q D4q Eb4q C4q | ' +
+            'F4h Eb4h | D4w | C4q D4q Eb4q C4q | Bb3w',
+        },
+        {
+          id: 'b4', title: 'Moonlit Waltz', kind: 'exercise', skill: 'Waltz time in B♭', fingers: 'first', time: [3, 4],
+          tip: 'Count 1-2-3. The chord climbs in bar one, then the melody floats back down to B♭.',
+          music: 'Bb3q/1 D4q F4q | F4h Eb4q | D4q C4q D4q | C4H | Bb3q D4q F4q | F4h Eb4q | D4q C4q C4q | Bb3H',
+        },
+        {
+          id: 'b5', title: 'B♭ Major Scale Climb', kind: 'scale', skill: 'The full scale: start on finger 2', fingers: 'all', time: [4, 4],
+          tip: 'For the full scale, start with finger 2 on B♭ so the thumb stays on white keys: 2, then 1 2 3, then 1 2 3 4.',
+          music: 'Bb3h/2 C4h/1 | D4h/2 Eb4h/3 | F4h/1 G4h/2 | A4h/3 Bb4h/4 | Bb4h/4 A4h/3 | G4h/2 F4h/1 | Eb4h/3 D4h/2 | C4h/1 Bb3h/2 | ' +
+            'Bb3q/2 C4q/1 D4q/2 Eb4q/3 | F4q/1 G4q/2 A4q/3 Bb4q/4 | Bb4q/4 A4q/3 G4q/2 F4q/1 | Eb4q/3 D4q/2 C4h/1 | Bb3w/2',
+        },
+        {
+          id: 'b6', title: 'Spring', kind: 'song', credit: 'After Antonio Vivaldi, The Four Seasons', skill: 'Eighth notes in a famous theme', fingers: 'first', time: [4, 4],
+          tip: 'Back to B♭ position with the thumb on B♭. The tune starts on beat 4, after three beats of rest. Keep the eighth notes light.',
+          music: 'Rh Rq Bb3q/1 | D4q D4q D4q C4e Bb3e | F4H F4e Eb4e | D4q D4q D4q C4e Bb3e | F4H F4e Eb4e | D4q Eb4e F4e Eb4q D4q | C4h Rq Bb3q | ' +
+            'D4q D4q D4q C4e Bb3e | F4H F4e Eb4e | D4q D4q D4q C4e Bb3e | F4H F4e Eb4e | D4q Eb4e F4e Eb4q C4q | Bb3w',
+        },
+        {
+          id: 'b7', title: 'Dotted Dance', kind: 'exercise', skill: 'Dotted rhythm and eighths together', fingers: 'first', time: [4, 4],
+          tip: 'Both rhythm ideas in one piece: "long - short" dotted pairs and running eighths. Count the beats steadily.',
+          music: 'Bb3Q/1 C4e D4q F4q | Eb4Q D4e C4h | D4e Eb4e F4q Eb4e D4e C4q | D4h C4h | Bb3Q C4e D4q F4q | Eb4Q D4e C4h | D4e Eb4e F4q Eb4q C4q | Bb3w',
+        },
+        {
+          id: 'b8', title: "Journey's End", kind: 'quest', credit: 'Finale', skill: 'Key Quest: chord, scale and rhythm', fingers: 'first', time: [4, 4],
+          tip: 'The grand finale. Thumb on B♭ for the opening; switch to finger 2 for the scale run in the middle, then back to the thumb.',
+          music: 'Bb3q/1 D4q F4q D4q | Eb4Q D4e C4h | D4q F4q Eb4q C4q | Bb3w | ' +
+            'Bb3q/2 C4q/1 D4q/2 Eb4q/3 | F4q/1 G4q/2 A4q/3 Bb4q/4 | Bb4q/4 A4q/3 G4q/2 F4q/1 | Eb4q/3 D4q/2 C4q/1 Bb3q/2 | ' +
+            'Bb3q/1 D4q F4q D4q | Eb4Q D4e C4h | D4e Eb4e F4q Eb4q C4q | Bb3w',
+        },
+      ],
+    },
+  ];
+
+  function parsePitch(tok) {
+    const m = /^([A-G])([b#]?)(\d)$/.exec(tok);
+    if (!m) return null;
+    const letter = m[1], acc = m[2], octave = +m[3];
+    const midi = 12 * (octave + 1) + LETTER_PC[letter] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0);
+    return { letter, acc, octave, midi, step: octave * 7 + LETTER_IDX[letter], label: letter + (acc === '#' ? '♯' : acc === 'b' ? '♭' : '') };
+  }
+
+  /* Turn a level's music string into timed events. Throws on malformed input. */
+  function parseLevel(level) {
+    const beatsPerBar = level.time[0] * (4 / level.time[1]);
+    const events = [];
+    let beat = 0;
+    let anchor = null;
+    const bars = level.music.split('|').map(s => s.trim()).filter(Boolean);
+    bars.forEach((bar, barIndex) => {
+      let barBeats = 0;
+      bar.split(/\s+/).forEach(tok => {
+        const m = /^([A-G][b#]?\d|R)([whqeHQ])(?:\/([1-5]))?$/.exec(tok);
+        if (!m) throw new Error(level.id + ': bad token "' + tok + '"');
+        const dur = DUR[m[2]];
+        const ev = { index: events.length, bar: barIndex, start: beat, dur, durCode: m[2], rest: m[1] === 'R' };
+        if (!ev.rest) {
+          Object.assign(ev, parsePitch(m[1]));
+          if (m[3]) {
+            ev.finger = +m[3];
+            ev.fingerMarked = true;
+            anchor = { step: ev.step, finger: ev.finger };
+          } else if (anchor) {
+            const f = anchor.finger + (ev.step - anchor.step);
+            ev.finger = f >= 1 && f <= 5 ? f : null;
+          } else {
+            ev.finger = null;
+          }
+        }
+        events.push(ev);
+        beat += dur;
+        barBeats += dur;
+      });
+      if (Math.abs(barBeats - beatsPerBar) > 1e-9) {
+        throw new Error(level.id + ': bar ' + (barIndex + 1) + ' has ' + barBeats + ' beats, expected ' + beatsPerBar);
+      }
+    });
+    const notes = events.filter(e => !e.rest);
+    return { events, notes, bars: bars.length, beatsPerBar, totalBeats: beat };
+  }
+
+  /* The five keys under the hand at the start of a level: [{midi, finger}]. */
+  function handPosition(level, world) {
+    const parsed = parseLevel(level);
+    const first = parsed.notes[0];
+    if (!first || !first.finger) return [];
+    const inScale = [];
+    for (let midi = first.midi - 12; midi <= first.midi + 12; midi++) {
+      if (world.scale.indexOf(midi % 12) >= 0) inScale.push(midi);
+    }
+    const at = inScale.indexOf(first.midi);
+    const out = [];
+    for (let f = 1; f <= 5; f++) {
+      const midi = inScale[at + (f - first.finger)];
+      if (midi != null) out.push({ midi, finger: f });
+    }
+    return out;
+  }
+
+  const api = { WORLDS, DUR, parseLevel, parsePitch, handPosition, RANGE: { low: 57, high: 81 } };
+  root.PA = root.PA || {};
+  root.PA.Curriculum = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
 
 // ================================================================ STAGE kit (unchanged)
 // STAGE: a small film-style rendering kit for three.js motion graphics. Classic script; needs a global THREE (core only,
@@ -2315,7 +2623,7 @@ window.CLAY_WORLDS = CLAY_WORLDS; window.clayKit = clayKit;
 const COURSE_ID = /^\d+$/.test(params.get('courseid') || '') ? +params.get('courseid') : DEFAULT_COURSE_ID;
 // each course's saved progress in this browser (Band 1 keeps the key Band Adventures always used)
 window.COURSE_ID = COURSE_ID;   // the local test build's course menu reads it (src/dev-students.html)
-const SAVE_KEY = COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
+const SAVE_KEY = PIANO ? 'piano-adv' : COURSE_ID === 1 ? 'be-realm-l1' : 'adv-c' + COURSE_ID;
 const UNITS = [{"key":"flute","name":"Flute","clef":"treble","family":"flute","units":[["D5","Eb5","F5"],["Bb4","C5"],["G5"],["A4"],["Ab5"],["Ab4"],["A5","Bb5"],["E5"],["F#5"],["Eb4","F4","G4"],["D4"],["C6"]]},{"key":"oboe","name":"Oboe","clef":"treble","family":"oboe","units":[["D5","Eb5","F5"],["Bb4","C5"],["G5"],["A4"],["Ab5"],["F4","G4","Ab4"],["A5","Bb5"],["E4","E5"],["F#4","F#5"],["Eb4"],["D4"],["C6"]]},{"key":"clarinet","name":"Clarinet","clef":"treble","family":"clarinet","units":[["E4","F4","G4"],["C4","D4"],["A4"],["B3"],["Bb4"],["G3","A3","Bb3"],["F#4"],["F3"],["E3"],["D5","E5","F5"],["C5","G5"],["B4"]]},{"key":"bassoon","name":"Bassoon","clef":"bass","family":"bassoon","units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["Db3"],["C4"]]},{"key":"saxophone","name":"Alto Saxophone","clef":"treble","family":"sax","units":[["B4","C5","D5"],["G4","A4"],["E5"],["F#4"],["Bb4","F5"],["D4","E4","F4"],["F#5"],["G5"],["C#5"],["C4"],["A5","B5"],["C6"]]},{"key":"tenorsaxophone","name":"Tenor Saxophone","clef":"treble","family":"sax","units":[["E5","F5","G5"],["C5","D5"],["A5"],["B4"],["Bb5"],["G4","A4","Bb4"],["B5","C6"],["F#5"],["F4"],["E4","F#4"],["D4","C4"],["D6"]]},{"key":"trumpet","name":"Trumpet","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]]},{"key":"fhorn","name":"French Horn (F Single)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]]},{"key":"bbhorn","name":"French Horn (Bb Single)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]]},{"key":"dhorn","name":"French Horn (Double)","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]]},{"key":"trombone","name":"Trombone","clef":"bass","family":"slide","units":[["D3","Eb3","F3"],["Bb2","C3"],["G3"],["A2"],["Ab3"],["Ab2"],["A3"],["Bb3"],["E3"],["F#3"],["C4"],["G2"]]},{"key":"euphonium","name":"Baritone / Euphonium T.C.","clef":"treble","family":"valves","units":[["E4","F4","G4"],["C4"],["D4"],["A4"],["B3"],["Bb4"],["Bb3"],["B4"],["C5"],["F#4"],["D5"],["Eb4"]]},{"key":"baritone","name":"Baritone / Euphonium B.C.","clef":"bass","family":"valves","units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["Db3"],["C4"]]},{"key":"tuba","name":"Tuba","clef":"bass","family":"valves","units":[["D2","Eb2","F2"],["Bb1"],["C2"],["G2"],["A1"],["Ab2"],["Ab1"],["A2"],["Bb2"],["E2"],["F#2"],["C3"]]},{"key":"electricbass","name":"Electric Bass","clef":"bass","family":"bass","units":[["D3","Eb3","F3"],["Bb2"],["C3"],["G3"],["A2"],["G2"],["Ab2"],["Ab3"],["Bb3"],["E3"],["A3"],["C4","Db3"]]},{"key":"bells","name":"Bells (xylophone)","clef":"treble","family":"bells","units":[["D4","Eb4","F4"],["Bb3","C4"],["G4"],["F3"],["G#4","Bb4","C5"],["D5","Eb5","F5"],["G5","Ab5"],["Ab3"],["A5","Bb5"],["E4","E5"],["F#4","F#5"],["A4"]]},
 
 {"key":"violin","name":"Violin","clef":"treble","family":"strings","tuning":["G3","D4","A4","E5"],"units":[["D4","A4"],["E4","F#4"],["G4","B4"],["C#5","D5"],["G3","A3"],["B3"],["E5","F#5"],["C5"],["F4"],["C4","G5"],["A5"],["B5"]]},
@@ -2487,6 +2795,15 @@ const CLAY_WORLD_LIST = [['metronome', 'Metronome Meadow'], ['volcano', 'Tuba Vo
 if (THEME === 'dragon') {
   CHAPTERS.forEach((c) => { const [scene, title] = CLAY_WORLD_LIST[(c.n - 1) % 5]; c.show = c.scene; c.scene = scene; c.title = title; });
   document.documentElement.classList.add('dragon');
+}
+// Piano Adventures (src/piano-link.js): a level for each key of the piano lessons, each named for its key, and the piano as the
+// only instrument (its notes for each level are the notes of that key's lessons)
+if (PIANO) {
+  const W = window.PA.Curriculum.WORLDS, C = window.PA.Curriculum;
+  CHAPTERS.forEach((c) => { const w = W[c.n - 1]; if (w) c.title = `${w.name}: ${c.title}`; });
+  const name = (n) => n.letter + n.acc + n.octave;
+  UNITS.splice(0, UNITS.length, { key: 'piano', name: 'Piano', clef: 'treble', family: 'piano',
+    units: Array.from({ length: 12 }, (_, i) => (W[i] ? [...new Set([].concat(...W[i].levels.map((l) => C.parseLevel(l).notes.map(name))))] : [])) });
 }
 const CH = CHAPTERS.find((c) => c.n === +params.get('ch')) || CHAPTERS[0];
 
@@ -5039,308 +5356,62 @@ function makeFinish(X) {
   return { update, overlay, launch, IGN, sound: (snd, t) => SHOW.sound && SHOW.sound(snd, t), accent: SHOW.accent };
 }
 
-// ================================================================ the course backend: questions in, answers and progress out
-// Set BACKEND in src/config.js to the API address in the backend guide (docs/backend.md), or to a local API for development.
-// Each chapter follows a level in the backend's course structure and plays the games for that level's question types
-// (stages.js). Questions always come from the backend. A real logged-in student or a selected sandbox student saves every answer.
-// Without a student they are for COURSE and the instrument chosen in the menu, and the climb is saved in the
-// backend's session for this browser (anonymous, below). If the
-// backend can't be reached, the title says so and there is no climb: the game never makes up its own questions. The game's side (which question goes on which island, how an answer is judged) is in realm-play.js.
-//   LINK.api()            the backend's API address (BACKEND), as a promise
-//   LINK.course()         the course structure (the student's course, else COURSE): { course_id, course_name, levels }, or null
-//   LINK.courseInfo()     the course as the backend's course list gives it: { id, name, instruments: [{ id, name }] }, or null
-//   LINK.instruments()    the backend's instrument catalogue, loaded once: true when it is here, false if it can't be loaded
-//   LINK.instKey(id), LINK.instId(key)   a backend instrument id as this game's instrument key (src/units-data.json), and back; null
-//                         if the catalogue has no such one. Ids differ between backends, so none is written into the game
-//   LINK.fingerings(key)  an instrument's fingerings as saved in the backend's fingering editor, read anew each time (never cached, so
-//                         an edit shows in the next climb): { midi: [the default, then any alternates] }. For most instruments each
-//                         is a set of bits, one per key; for strings and the electric bass, the number of one spot
-//   LINK.levelTypes()     the question types this chapter's level offers (the student's course, else COURSE), or null
-//   LINK.session()        the student's course structure, this chapter's level and the saved playthrough, or null (once per page)
-//   LINK.questions(counts, instId) a new question set for this chapter's level: the student's, or with no student COURSE's
-//                         for the instrument with backend id instId (none: the course's default); .instrument is the one
-//                         the backend actually used
-//   LINK.save(state, progress, answer)   one answer with the climb's checkpoint and the level's snapshot, saved in order
-//   LINK.reset()          delete the saved playthrough (learning history stays)
-// Each step is told to the page as a 'backend' event: { text, bad }.
-// the island a saved climb goes on from: its first unanswered one, or -1 when it is finished. An island that asks nothing (a
-// Coming soon sign, a skipped Fingering Trainer) never has an answer, so the climb says which ones ask (older ones don't).
+// ================================================================ Piano Adventures: the course, kept in the game
+// The course backend has no piano course, so on the piano build (PIANO in src/config.js) this file stands in for
+// src/backend.js. It answers the same calls (LINK, below) from the piano lessons in src/piano-curriculum.js, which are
+// copied from johnshawler/piano-quest: four levels, one per key (C, F, G and B-flat major), and in each level every lesson
+// is played twice, first on a Practice island (out of time) and then on a Perform island (in time). Progress is saved in
+// this browser only (localStorage).
 const resumeAt = (rs) => rs.results.findIndex((r, j) => r == null && (!Array.isArray(rs.asked) || rs.asked.includes(j)));
+const PIANO_TYPES = ['piano_practice', 'piano_perform'];
+const PIANO_WORLDS = window.PA.Curriculum.WORLDS;
+const PIANO_INSTRUMENT = { id: 1, key: 'piano', name: 'Piano' };
 const LINK = (() => {
-  const COURSE = COURSE_ID;   // the course a page without a student follows: ?courseid (src/chapters.js), Band 1 when absent
-  const STATE_VERSION = 1, FORMAT = 'band-adventures-climb';
-  const B = () => window.BACKEND;
+  const STORE = 'piano-adventures-climbs';
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
-  const api = () => Promise.resolve(BACKEND);
-  // cred: send the backend's identity and anonymous-playthrough session cookies.
-  const sandboxId = params.has('sandbox') && /^[1-9]\d*$/.test(params.get('studentid') || '') ? +params.get('studentid') : null;
-  const dummy = () => sandboxId && ((B() && B().student) || who || { id: sandboxId });
-  async function call(path, body, cred = false) {
-    if (params.has('sandbox')) path += (path.includes('?') ? '&' : '?') + 'sandbox';
-    const base = await api(), opt = cred ? { credentials: 'include' } : {};
-    const r = await fetch(base + path, body ? Object.assign(opt, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : opt);
-    let data = null; try { data = await r.json(); } catch (e) {}
-    if (!r.ok || !data || typeof data !== 'object') { const err = new Error((data && data.error) || `HTTP ${r.status}`); err.status = r.status; throw err; }
-    return data;
+  const structure = {
+    course_id: 'piano', course_name: 'Piano Adventures',
+    levels: PIANO_WORLDS.map((w, i) => ({ level: i + 1, question_types: PIANO_TYPES.slice() })),
+  };
+  const info = { id: 'piano', name: 'Piano Adventures', instruments: [{ id: PIANO_INSTRUMENT.id, name: PIANO_INSTRUMENT.name }], default_instrument_id: PIANO_INSTRUMENT.id, requires_instrument: 1 };
+  const world = () => PIANO_WORLDS[CH.n - 1] || null;
+  const load = () => { try { const d = JSON.parse(localStorage.getItem(STORE) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } };
+  // a climb in progress goes on at its first unplayed island: the plan has one Practice and one Perform island per lesson
+  window.BACKEND = Object.assign(window.BACKEND || {}, { getPlan: () => (world() ? { stages: 2 * world().levels.length } : null) });
+  function anonymous() {
+    const level = structure.levels[CH.n - 1]; if (!level) return Promise.resolve(null);
+    const saved = load()[CH.n] || null;
+    const resume = saved && Array.isArray(saved.results) && resumeAt(saved) >= 0 && saved.results.some((r) => r != null) ? saved : null;
+    return Promise.resolve({ course: structure, level, types: PIANO_TYPES.slice(), playthrough: null, resume, last: saved });
   }
-  let legacyNaming = false, who = null, ctx = null, anon = false, pt = { id: null, revision: null }, levels = {}, climbs = {}, numLevels = 0, saves = 0, chain = Promise.resolve(), sess = null;
-
-  function session() {
-    return sess || (sess = (async () => {
-      const b = B();
-      if (!sandboxId && params.has('sandbox')) return null;
-      if (b && b.ready) { try { await b.ready; } catch (e) { /* Look up the student below. */ } }
-      let s = sandboxId && b && b.student && +b.student.id === sandboxId ? { ...b.student } : null;
-      if (!sandboxId) {
-        try {
-          const identity = await call('identity.php', null, true);
-          if (identity.mode !== 'real' || !['student', 'teacher', 'anonymous'].includes(identity.role)) throw new Error('Invalid identity response');
-          if (identity.role !== 'student') return null;
-          s = { name: identity.name || 'Student', role: 'student' };
-        } catch (err) {
-          console.error('Backend identity:', err);
-          window.HOLD = ['Could not determine who is playing.', 'Check the backend and reload.'];
-          return null;
-        }
-      } else if (!s) {
-        try {
-          s = await call('users.php?' + new URLSearchParams({ user_id: sandboxId }));
-          if (!s || +s.id !== sandboxId || s.role !== 'student') throw new Error('Invalid student');
-        } catch (err) {
-          console.error('Sandbox student lookup:', err);
-          window.HOLD = ['Could not load the sandbox student.', 'Check the student ID and backend, then reload.'];
-          return null;
-        }
-      }
-      who = s; ctx = { frontend: FRONTEND, course_id: COURSE, ...(sandboxId ? { student_id: sandboxId } : {}) };
-      const selectedKey = params.get('instrument');
-      if (selectedKey) {
-        if (!await instruments()) { window.HOLD = ['Could not load instruments.', 'Reload the page to try again.']; return null; }
-        const selectedId = instId(selectedKey);
-        if (!selectedId) { window.HOLD = ['The selected instrument is unavailable.', 'Choose an available instrument.']; return null; }
-        ctx.instrument_id = selectedId;
-      }
-      let data;
-      try { data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true); }
-      catch (err) { console.error('Backend lookup:', err); ctx = null; window.HOLD = ['Could not load the student’s saved progress.', 'Check the backend and reload.']; tell(`Could not look up ${s.name}'s saved progress (${err.message}).`, true); return null; }
-      s.instrument_id = data.effective_instrument_id ?? null;
-      if (s.instrument_id != null) ctx.instrument_id = +s.instrument_id;
-      const a = adopt(data, s.name);
-      return a && Object.assign({ student: s }, a);
-    })());
+  // a level's lessons, in order, as questions: count of them for each island type
+  function questions(counts) {
+    const w = world(); if (!w) return Promise.reject(new Error(`Piano Adventures has no level ${CH.n}`));
+    const out = [];
+    PIANO_TYPES.forEach((activity) => { for (let k = 0; k < (counts[activity] || 0); k++) { const l = w.levels[k % w.levels.length]; out.push({ activity, item_id: l.id }); } });
+    out.instrument = PIANO_INSTRUMENT.id;
+    return Promise.resolve(out);
   }
-
-  // a lookup's answer: the course structure, this chapter's level, and the saved climb to pick up, if any; null if the course
-  // has no such level (and then nothing is saved)
-  function adopt(data, name) {
-    pt = { id: null, revision: null }; levels = {}; climbs = {}; saves = 0;
-    const cs = data.course_structure, lv = cs && Array.isArray(cs.levels) ? cs.levels : [];
-    numLevels = lv.length;
-    const level = lv.find((l) => l && l.level === CH.n);
-    if (!level || !Array.isArray(level.question_types)) { ctx = null; tell(`${cs ? cs.course_name : 'The course'} has no level ${CH.n}, so ${name ? 'this climb follows the page\'s course and' : 'this climb'} saves nothing.`, true); return null; }
-    legacyNaming = level.question_types.includes('read_keysigs') && !level.question_types.includes('name_keysigs');
-    const p = data.playthrough;
-    if (p && Number.isSafeInteger(p.id) && Number.isSafeInteger(p.revision)) {
-      pt = { id: p.id, revision: p.revision };
-      ((p.summary && p.summary.levels) || []).forEach((l) => { if (l && Number.isSafeInteger(l.level)) levels[l.level] = !!l.complete; });
-    }
-    // a saved climb this game can pick up: the same format, this chapter, unfinished
-    const st = p && p.state_version === STATE_VERSION && p.state && p.state.format === FORMAT ? p.state : null;
-    if (st && Number.isSafeInteger(st.saves)) saves = st.saves;
-    if (st && st.climbs && typeof st.climbs === 'object' && !Array.isArray(st.climbs)) climbs = { ...st.climbs };
-    if (st && Number.isSafeInteger(st.chapter) && !climbs[st.chapter]) { const { format, saves: savedCount, climbs: savedClimbs, ...oldClimb } = st; climbs[st.chapter] = oldClimb; }
-    const saved = climbs[CH.n];
-    const resume = saved && saved.chapter === CH.n && Array.isArray(saved.results) && resumeAt(saved) >= 0 && saved.results.some((r) => r != null) ? saved : null;
-    if (p && !st) console.warn('The saved playthrough was made by another version of this game; a new climb will replace it at the first answer.', p);
-    // last: this chapter's saved climb even when it is finished, for its best result on each island (keepBest, realm-play.js)
-    return { course: cs, level, types: level.question_types.map(qtype), playthrough: p, resume, last: saved || null };
+  function save(state) {
+    try { const d = load(); d[state.chapter] = JSON.parse(JSON.stringify(state)); localStorage.setItem(STORE, JSON.stringify(d)); }
+    catch (err) { tell(`Progress could not be saved in this browser (${err.message}).`, true); return Promise.resolve(false); }
+    tell('Saved in this browser.');
+    return Promise.resolve(true);
   }
-
-  // No student: the backend keeps the climb in this browser's session (its TACHIKAWA_ANON cookie), keyed by course, frontend
-  // and instrument, so these calls send the cookie (credentials). If the backend refuses or the browser blocks the cookie,
-  // the climb saves nothing.
-  //   LINK.anonymous(instId)  look up the anonymous climb for this course and instrument (backend id; none: the course's
-  //                           default) and save to it from now on: { course, level, types, playthrough, resume }, or null
-  let anonKey = null, anonP = null;   // the instrument chosen last; another one's late answer is dropped
-  function anonymous(instId) {
-    const key = String(instId || '');
-    if (anonP && key === anonKey) return anonP;
-    anonKey = key;
-    return (anonP = (async () => {
-      await chain; if (anonKey !== key) return null;
-      ctx = null; anon = false;   // (nothing is saved to the last instrument's climb any more)
-      const c = Object.assign({ frontend: FRONTEND, course_id: COURSE }, instId ? { instrument_id: +instId } : {});
-      let data;
-      try { data = await call('playthrough.php?' + new URLSearchParams(c), null, true); }
-      catch (err) {
-        if (anonKey !== key) return null;
-        console.warn('Anonymous lookup:', err); anonP = null;
-        tell(`This browser's progress can't be saved (${err.message}).`, true);
-        return null;
-      }
-      if (anonKey !== key) return null;
-      ctx = c; anon = true;
-      const a = adopt(data, null); if (!a) { ctx = null; anon = false; }
-      return a;
-    })());
-  }
-
-  // this game's own course, for a page without a student: GET playthrough.php?course_id= answers with its structure alone
-  let structP = null;
-  function structure() {
-    return structP || (structP = call('playthrough.php?' + new URLSearchParams(Object.assign({ course_id: COURSE }, dummy() ? { student_id: dummy().id } : {})), null, true)
-      .then((d) => d.course_structure || null)
-      .catch((err) => { console.error('Backend course structure:', err); return null; }));
-  }
-  async function course() { const s = await session(); return s ? s.course : structure(); }
-  // Look up only the selected course, using the sandbox student as viewer when present.
-  const courseInfoCache = new Map();
-  async function listed(id) {
-    if (!courseInfoCache.has(id)) {
-      const args = new URLSearchParams({ course_id: id });
-      if (dummy()) args.set('user_id', dummy().id);
-      courseInfoCache.set(id, call('courses.php?' + args, null, true).catch((err) => { console.error('Backend course lookup:', err); return null; }));
-    }
-    return courseInfoCache.get(id);
-  }
-  async function courseInfo() { const s = await session(); return listed(s ? s.course.course_id : COURSE); }
-  let catP = null, catalogue = [];
-  function instruments() {
-    return catP || (catP = call('instruments.php').then((list) => { catalogue = (Array.isArray(list) ? list : []).filter((i) => i && i.key); return catalogue.length > 0; })
-      .catch((err) => { console.error('Backend instruments:', err); return false; }));
-  }
-  const instKey = (id) => { const i = catalogue.find((x) => +x.id === +id); return i ? i.key : null; };
-  const instId = (key) => { const i = catalogue.find((x) => x.key === key); return i ? +i.id : null; };
-  async function levelTypes() {
-    const s = await session(); if (s) return s.types;
-    const cs = await structure(), lv = cs && Array.isArray(cs.levels) ? cs.levels.find((l) => l && l.level === CH.n) : null;
-    if (lv && Array.isArray(lv.question_types)) legacyNaming = lv.question_types.includes('read_keysigs') && !lv.question_types.includes('name_keysigs');
-    return lv && Array.isArray(lv.question_types) ? lv.question_types.map(qtype) : null;
-  }
-
-  const ONE_SPOT = ['violin', 'viola', 'cello', 'doublebass', 'electricbass'];
-  async function fingerings(key) {
-    // (the saxophones share one chart, kept under the alto's name)
-    const r = await fetch(FINGERINGS + '?' + new URLSearchParams({ instrument: key === 'tenorsaxophone' ? 'saxophone' : key }), { cache: 'no-store' });
-    let data = null; try { data = await r.json(); } catch (e) {}
-    if (!r.ok || !data || !data.success || !Array.isArray(data.fingerings)) throw new Error((data && data.reason) || `HTTP ${r.status}`);
-    const out = {}, one = ONE_SPOT.includes(key);
-    data.fingerings.forEach((f) => {
-      const all = [f.fingering, f.fingering2, f.fingering3, f.fingering4].map((v) => (v == null || v === '' ? null : Number(v) >>> 0));
-      const list = all.filter((v, k) => v != null && (v || (!k && !one)));   // (0 is open with no keys down, but only as the default, and not on a string)
-      if (list.length) out[f.midi] = list;
-    });
-    if (!Object.keys(out).length) throw new Error('it has none');
-    return out;
-  }
-  async function questions(counts, instId) {
-    // (mode 'level': the questions for this chapter's level; the backend also has an 'adaptive' mode)
-    const id = ctx && !anon ? ctx.instrument_id : instId;   // (an anonymous ctx may still be the last instrument's)
-    if (legacyNaming && Object.hasOwn(counts, 'name_keysigs')) { counts = { ...counts, read_keysigs: counts.name_keysigs }; delete counts.name_keysigs; }
-    const body = Object.assign(ctx ? { student_id: ctx.student_id, course_id: ctx.course_id } : { course_id: COURSE }, { mode: 'level', level: CH.n, counts }, id ? { instrument_id: id } : {});
-    const data = await call('questions.php', body, true);
-    if (!Array.isArray(data.questions)) throw new Error('The backend sent no questions.');
-    const qs = data.questions.map((q) => (q && q.activity ? Object.assign(q, { activity: qtype(q.activity) }) : q));
-    qs.instrument = data.effective_instrument_id ?? null;   // the instrument the backend chose them for (null for a course that needs none)
-    return qs;
-  }
-
-  // Saves go one at a time, each with the revision the last one returned. When a save fails or its answer is lost, the saved
-  // playthrough is looked up first: if it already holds this save (its state counts as many saves), it is not sent again.
-  function save(state, progress, answer) {
-    if (!ctx) return Promise.resolve(false);
-    const n = ++saves;
-    climbs[state.chapter] = JSON.parse(JSON.stringify(state));
-    const checkpoint = JSON.parse(JSON.stringify(climbs));
-    levels[progress.level] = progress.complete;
-    const done = numLevels > 0 && Array.from({ length: numLevels }, (_, i) => levels[i + 1]).every(Boolean);
-    const body = () => ({ action: 'save', ...ctx, playthrough_id: pt.id, revision: pt.revision, status: done ? 'completed' : 'in_progress',
-      state_version: STATE_VERSION, state: { format: FORMAT, saves: n, ...checkpoint[state.chapter], climbs: checkpoint }, level_progress: progress, answer });   // The backend ignores anonymous answers and records signed-in students' answers.
-    const once = async () => { const r = await call('playthrough.php', body(), true); pt = { id: r.playthrough.id, revision: r.playthrough.revision }; };
-    const reconcile = async () => {
-      const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true), p = data.playthrough;
-      pt = p ? { id: p.id, revision: p.revision } : { id: null, revision: null };
-      return !!(p && p.state && p.state.saves >= n);
-    };
-    return (chain = chain.then(async (previous) => {
-      if (previous === false) return false;
-      try { await once(); }
-      catch (err) {
-        console.warn('Backend save:', err);
-        try { if (!(await reconcile())) await once(); }
-        catch (err2) { console.error('Backend save:', err2); tell(`An answer could not be saved (${err2.message}).`, true); return false; }
-      }
-      tell(`Saved answer ${n}${anon ? ' in this browser' : ''} (playthrough ${pt.id}, revision ${pt.revision}).`);
-      return true;
-    }));
-  }
-
-  async function reset() {
-    await chain;
-    if (!ctx || anon) return false;   // (the guide has no reset for an anonymous climb)
-    const data = await call('playthrough.php?' + new URLSearchParams(ctx), null, true), p = data.playthrough;
-    if (!p) return true;
-    await call('playthrough.php', { action: 'delete', student_id: ctx.student_id, playthrough_id: p.id, revision: p.revision }, true);
-    pt = { id: null, revision: null }; levels = {}; climbs = {}; saves = 0;
-    return true;
-  }
-
-  async function checkCourse() {
-    const args = new URLSearchParams({ course_id: COURSE });
-    const viewer = dummy();
-    if (viewer) args.set('user_id', viewer.id);
-    const shapeArgs = new URLSearchParams({ course_id: COURSE });
-    if (viewer) shapeArgs.set('student_id', viewer.id);
-    const [info, shape] = await Promise.all([
-      call('courses.php?' + args, null, true),
-      call('playthrough.php?' + shapeArgs, null, true)
-    ]);
-    const levels = shape && shape.course_structure && shape.course_structure.levels;
-    if (!info || !Array.isArray(levels)) throw new Error('Invalid course response');
-    if (params.has('ch') && !levels.some((level) => +level.level === CH.n)) {
-      const err = new Error('Level unavailable'); err.unavailable = true; throw err;
-    }
-    return shape.course_structure;
-  }
-
-  return { api, course, courseInfo, checkCourse, instruments, fingerings, instKey, instId, levelTypes, session, anonymous, questions, save, reset, tell, savesFinished: () => chain, get student() { return who; } };
+  function reset() { try { const d = load(); delete d[CH.n]; localStorage.setItem(STORE, JSON.stringify(d)); } catch (e) {} return Promise.resolve(true); }
+  return {
+    api: () => new Promise(() => {}),   // (there is no backend: the local test build's student list waits for ever)
+    course: () => Promise.resolve(structure), courseInfo: () => Promise.resolve(info), checkCourse: () => Promise.resolve(structure),
+    instruments: () => Promise.resolve(true), fingerings: () => Promise.resolve({}),
+    instKey: (id) => (+id === PIANO_INSTRUMENT.id ? PIANO_INSTRUMENT.key : null), instId: (key) => (key === PIANO_INSTRUMENT.key ? PIANO_INSTRUMENT.id : null),
+    levelTypes: () => Promise.resolve(structure.levels[CH.n - 1] ? PIANO_TYPES.slice() : null),
+    session: () => Promise.resolve(null), anonymous, questions, save, reset, tell, savesFinished: () => Promise.resolve(true), get student() { return null; },
+  };
 })();
 window.LINK = LINK;
-dispatchEvent(new Event('linkready'));   // the local test build's student list waits for it (src/dev-students.html)
-
-// Do not create the map or level until the selected course is accessible.
-async function courseGate() {
-  const note = document.getElementById('note'), bar = document.querySelector('.bar');
-  bar.hidden = true;
-  note.setAttribute('role', 'status');
-  note.textContent = 'Loading course…';
-  let timer;
-  try {
-    await Promise.race([LINK.checkCourse(), new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Course request timed out')), 10000);
-    })]);
-    bar.hidden = false;
-    return true;
-  } catch (err) {
-    console.error('Course availability:', err);
-    const unavailable = err.unavailable || err.status === 404 || err.status === 403 ||
-      (err.status === 400 && /course is private or unavailable|course unavailable/i.test(err.message));
-    note.replaceChildren();
-    const message = document.createElement('div');
-    const heading = document.createElement('p');
-    heading.textContent = unavailable ? 'This course is unavailable.' : 'Couldn’t load the course.';
-    const detail = document.createElement('p');
-    detail.textContent = unavailable ? 'Check the link or contact the course owner.' : 'Check your connection and try again.';
-    message.append(heading, detail);
-    if (!unavailable) {
-      const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = 'Try again';
-      retry.addEventListener('click', () => location.reload()); message.append(retry);
-    }
-    note.append(message);
-    window.READY = { error: unavailable ? 'course unavailable' : 'course loading failed' };
-    return false;
-  } finally { clearTimeout(timer); }
-}
+dispatchEvent(new Event('linkready'));
+// the course is always here: nothing to wait for
+async function courseGate() { return true; }
 
 if (await courseGate()) {
 // ================================================================ stages: one per island, each with a permanent ID
@@ -5361,7 +5432,8 @@ const STAGES_MAX = 24;
 // in GAMES) has a blank island with a Coming soon sign: nothing is asked, scored or saved there. A game with off: true is kept in
 // the code but gets no island. The two key games have independent activity identifiers.
 const KIND_OF = { 'read-rhythms': 'read_rhythms', fingering: 'play_notes', 'write-notes': 'write_notes', 'read-notes': 'read_notes', terms: 'terms_and_symbols',
-  'key-signatures': 'keysig_effect', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'name_keysigs' };
+  'key-signatures': 'keysig_effect', 'read-solfege': 'read_solfege', 'read-intervals': 'read_intervals', 'read-scale-degrees': 'read_scaledegrees', 'name-the-key': 'name_keysigs',
+  'piano-practice': 'piano_practice', 'piano-perform': 'piano_perform' };
 async function playedGames(games) {
   const all = games.map((_, i) => i).filter((i) => !games[i].off), built = all.filter((i) => !games[i].soon);
   if (!params.has('ch')) return built;
@@ -5678,14 +5750,14 @@ function makeCharts(THREE) {
   return { MATS, layout, keys: (name) => INSTRUMENT_MODELS[name].keys };
 }
 
-// ================================================================ Music Adventures: the High Fantasy movie made playable, one chapter per course level
+// ================================================================ Piano Adventures: the High Fantasy movie made playable, one chapter per course level
 // (Band, Orchestra and Theory are courses on the backend; ?courseid picks one, src/chapters.js)
 // The world, camera path, wisp, lettering and sound are the movie's. Where the movie played each game by itself on a
 // schedule, the player now plays it: the same props on each island take clicks, drags and taps.
 {
   const VERSION = 54; // shown top left; add one for every release to the public site
   window.GAME_VERSION = VERSION;
-  const TITLE = 'Music Adventures';
+  const TITLE = PIANO ? 'Piano Adventures' : 'Piano Adventures';
   // the course as the backend lists it: its name, and the instruments it offers (the instrument menu and the game keep to those)
   // (on a climb only: the map fills its menu itself, src/realm-tail.js)
   const COURSE_INFO = !params.has('ch') ? null : await Promise.race([LINK.courseInfo(), new Promise((r) => setTimeout(r, 10000))]);
@@ -5711,6 +5783,9 @@ function makeCharts(THREE) {
     { key: 'read-scale-degrees', name: 'Read Scale Degrees', line: 'Coming soon', rounds: 3, soon: true },
     // Name the Key and Key Signatures each follow their own course activity.
     { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3 },
+    // Piano Adventures (src/piano.js): each lesson is played out of time, then in time
+    { key: 'piano-practice', name: 'Practice', line: 'Play the lesson out of time: the music waits for you', rounds: 10, unscored: true },   // (never scored)
+    { key: 'piano-perform', name: 'Perform', line: 'Play the lesson in time with the metronome', rounds: 10 },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -6441,6 +6516,9 @@ function makeCharts(THREE) {
         restLocal[i] = [2.9, PY + 1.35, 1.1];
       }
 
+      // ---- Piano Adventures: Practice and Perform, a music stand and a keyboard (src/piano.js)
+      const RP = pianoRig({ GAMES, props, restLocal, anims, add, group, box, glowing, staff, text, label, pickable, clear, gly, M, C, U, K, THREE, S, PY, PW, PH, DAIS, CINZEL, CINZEL_B });
+
       // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
       GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
       isl.forEach((b) => {
@@ -6717,7 +6795,7 @@ function makeCharts(THREE) {
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
-      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
+      const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, RP, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
       const _s = new THREE.Vector3(), Y_AXIS = new THREE.Vector3(0, 1, 0);
       return {
@@ -6768,9 +6846,306 @@ function makeCharts(THREE) {
   });
 }
 
+// ================================================================ Piano Adventures: the Practice and Perform islands
+// Every lesson (src/piano-curriculum.js, from johnshawler/piano-quest) is played twice up the climb: on a Practice island the
+// music waits for each right key (out of time, not scored), and on a Perform island it is played in time after a count-in,
+// at the tempo chosen, and scored as in piano-quest: the share of notes played in time, less half a note for each stray key.
+// pianoRig builds the props (realm-game.js), pianoPlay runs them (realm-play.js). Only the piano build plays them (PIANO).
+
+// the props of games 10 (Practice) and 11 (Perform): a music stand with a scrolling staff, and a keyboard from A3 to A5 that
+// goes straight across the bottom of the picture, square to the camera like the bells (realm-play.js placeBells)
+function pianoRig(E) {
+  const { GAMES, props, restLocal, add, group, box, glowing, staff, text, pickable, M, C, U, K, THREE, PY, DAIS, CINZEL_B } = E;
+  const RP = {};
+  if (!PIANO) return RP;
+  const SW = 6.4, SH = 2.25, K0 = 0.8;   // the stand's panel (its staff drawn K0 times the usual size, so two bars show)
+  const LOW = 57, HIGH = 81, WHITE = [0, 2, 4, 5, 7, 9, 11];
+  [10, 11].forEach((gi) => {
+    const g = props[gi], R = { gi };
+    // the stand: two posts, a wooden frame and the parchment panel
+    for (const sx of [-1, 1]) add(g, new THREE.CylinderGeometry(0.09, 0.12, PY + 1.25, 7), M.wood, sx * (SW / 2 + 0.28), (PY + 1.25) / 2, -0.16);
+    add(g, K.roundedBox(SW + 0.36, SH + 0.3, 0.1, 0.04, 2), M.woodDark, 0, PY, -0.07);
+    add(g, K.roundedBox(SW, SH, 0.04, 0.02, 2), M.parch, 0, PY, 0);
+    add(g, K.roundedBox(SW + 0.5, 0.12, 0.3, 0.03, 2), M.woodDark, 0, PY - SH / 2 - 0.16, 0.08);   // the ledge under the music
+    const face = group(g, 0, PY, 0.022);
+    const sf = staff(face, -SW / 2 + 0.15, SW - 0.3, 0); sf.fit(K0, -0.42);
+    R.face = face; R.sf = sf; R.headG = group(face); R.titleG = group(g, 0, PY + SH / 2 - 0.2, 0.03);
+    R.strip = group(face);   // the music, moved left as it is played
+    R.len = (SW - 0.3) / (U * K0);   // the staff's length in spaces
+    // the playhead (Perform): a thin gold line the notes cross as they are due
+    R.headM = glowing('#c89a3a', 1.2, { glow: '#ffd27a', to: '#ffe2a0', tint: 0.6 });
+    R.playhead = add(face, box(0.035, 1.75, 0.01), R.headM, 0, -0.42 + 2 * U * K0, 0.006, { cast: false });
+    pickable(add(g, box(SW, SH, 0.08), M.hit, 0, PY, 0.05, { cast: false }), { kind: 'stand' });
+    // the keyboard: its top edge at y = 0, white keys 0.5 wide
+    const kb = group(g), keys = {}; let wx = 0;
+    const whites = []; for (let m = LOW; m <= HIGH; m++) if (WHITE.includes(m % 12)) whites.push(m);
+    const W = 0.5, WL = 1.0, BL = 0.62, BW = 0.3, width = whites.length * W;
+    add(kb, K.roundedBox(width + 0.3, 0.2, 0.5, 0.05, 2), M.woodDark, 0, 0.04, -0.2, { cast: false });   // the case behind the keys
+    add(kb, K.roundedBox(width + 0.3, 0.06, 0.06, 0.02, 1), M.gold, 0, -0.02, 0.06, { cast: false });
+    for (let m = LOW; m <= HIGH; m++) {
+      const white = WHITE.includes(m % 12);
+      let x;
+      if (white) { x = -width / 2 + W / 2 + wx * W; wx++; } else x = -width / 2 + wx * W;
+      const k = group(kb, x, 0, white ? 0 : 0.1), mat = white ? glowing('#fbf8f1', 0.5, { rough: 0.35, tint: 1, rest: 0.3, restGlow: '#fff4e0' }) : glowing('#1b1a20', 0.12, { rough: 0.3, tint: 1 });
+      const len = white ? WL : BL;
+      add(k, K.roundedBox(white ? W - 0.035 : BW, len, white ? 0.16 : 0.2, white ? 0.03 : 0.04, 2), mat, 0, -0.1 - len / 2, 0, { cast: false });
+      if (m === 60) add(k, new THREE.CylinderGeometry(0.06, 0.06, 0.02, 14).rotateX(Math.PI / 2), M.ink, 0, -WL + 0.2, 0.09, { cast: false });   // Middle C's dot
+      pickable(add(kb, box(white ? W : BW + 0.08, len, 0.1), M.hit, x, -0.1 - len / 2, white ? 0.12 : 0.24, { cast: false }), { kind: 'pkey', midi: m });
+      keys[m] = { k, mat, white, x, down: 0, want: 0 };
+    }
+    // the Practice island's hint: a small finger number over the key to play (shown after two wrong keys)
+    R.kb = kb; R.keys = keys; R.kbW = width + 0.3; R.foot = [-1, 1].map((e) => new THREE.Vector3(e * (SW / 2 + 0.18), PY - SH / 2 - 0.22, 0.03));
+    kb.visible = false;
+    R.text = (str, x, y, o) => text(R.strip, str, x, y, 0.01, Object.assign({ height: 0.19, face: CINZEL_B }, o));
+    restLocal[gi] = [SW / 2 - 0.2, PY + SH / 2 + 0.55, 0.6];
+    RP[gi] = R;
+  });
+  return RP;
+}
+
+function pianoPlay(E) {
+  const { RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, text, CINZEL, CINZEL_B, saved, persist } = E;
+  const P = { lesson: () => null, frame: () => {}, setup: () => {}, press: () => {}, key: () => {}, buttons: () => [] };   // (all idle on the Band build)
+  if (!PIANO) return P;
+  const CUR = window.PA.Curriculum, WORLD = CUR.WORLDS[CH.n - 1] || CUR.WORLDS[0];
+  const LESSONS = {}; CUR.WORLDS.forEach((w) => w.levels.forEach((l) => { LESSONS[l.id] = { l, w }; }));
+  const hzOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const NAME = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+  const nameOf = (m) => NAME[m % 12] + (Math.floor(m / 12) - 1);
+  const label = (e) => e.label + e.octave;
+  const TEMPI = [['Slow', 56], ['Steady', 72], ['Quick', 92]];
+  let tempo = TEMPI.findIndex((t) => t[1] === saved.pianoBpm); if (tempo < 0) tempo = 1;
+  // a piano note: a struck string that fades (a triangle and a soft octave above it)
+  function piano(m, dur = 0.8, gain = 0.2, t = now()) {
+    const k = audio(); if (!k) return; const f = hzOf(m);
+    k.tone(t, { f, type: 'triangle', dur: dur + 0.7, gain, a: 0.004, verb: 0.3, filter: 'lowpass', f2: 2600 });
+    k.tone(t, { f: f * 2, type: 'sine', dur: dur * 0.5 + 0.2, gain: gain * 0.22, a: 0.003, verb: 0.3 });
+  }
+  // a question from the course (src/piano-link.js) as its lesson, read and laid out for the staff
+  P.lesson = (q) => { const x = q && LESSONS[q.item_id]; if (!x) return null; const p = CUR.parseLevel(x.l); return Object.assign({ l: x.l, w: x.w }, p); };
+
+  // ---------------------------------------------------------------- the music on the stand
+  const SPB = 3.8, OFF = 1.0;                          // spaces per beat, and from a bar line to the note on its first beat
+  const suOf = (beat) => OFF + beat * SPB;
+  const KEYPOS = { Bb: 2, Eb: 3.5, 'F#': 4 };
+  const pOf = (e) => (e.step - 30) / 2;                // 0 = the treble staff's bottom line (E4)
+  function draw(R, L) {
+    const sf = R.sf; clear(R.headG); clear(R.strip); clear(R.titleG);
+    text(R.titleG, L.l.title + (L.l.credit ? ` · ${L.l.credit}` : ''), 0, 0, 0, { height: 0.2, face: CINZEL_B, color: C.ink, maxW: 5.8 });
+    // the clef, the key signature and the time signature stay at the left; the music moves past them
+    sf.put('clef', 1.7, 0, M.ink, R.headG);
+    let x = 3.9; L.w.accidentals.forEach((a) => { sf.put(a.endsWith('b') ? 'flat' : 'sharp', x, KEYPOS[a], M.ink, R.headG); x += 1.0; });
+    const top = { 2: 'two', 3: 'three', 4: 'four' }[L.l.time[0]];
+    x += 0.7; sf.put(top, x, 2, M.ink, R.headG); sf.put('four', x, 0, M.ink, R.headG);
+    R.head = x + 1.6;                                   // where the moving music may show from, in spaces
+    R.items = []; R.notes = [];
+    const keep = (g, su, w = 0.9) => { R.items.push({ g, su, w }); return g; };
+    const bpb = L.beatsPerBar;
+    for (let b = 1; b <= L.bars; b++) {
+      if (b < L.bars) keep(sf.put('barline', b * bpb * SPB, 0, M.ink, R.strip), b * bpb * SPB, 0.1);
+      else { const e = b * bpb * SPB; keep(sf.put('barline', e - 0.55, 0, M.ink, R.strip), e - 0.55, 0.1); keep(sf.put('thick', e, 0, M.ink, R.strip), e, 0.25); }
+    }
+    const evs = L.events, showAll = L.l.fingers === 'all';
+    // a written note, with its ledger lines (drawn beside it on the strip): all of them shown and hidden together
+    const wn = (e, su, kind, mat, dir) => { const n0 = R.strip.children.length, n = writeNote(R.strip, sf, 'treble', { step: e.step, acc: 0 }, su, kind, mat, dir); R.strip.children.slice(n0).forEach((c) => { if (c !== n) keep(c, su); }); return n; };
+    for (let i = 0; i < evs.length; i++) {
+      const e = evs[i], su = suOf(e.start);
+      if (e.rest) {
+        const whole = e.dur === bpb;
+        const name = whole ? 'wholeRest' : e.dur >= 2 ? 'halfRest' : e.dur >= 1 ? 'rest' : 'eighthRest';
+        const rx = whole ? suOf(e.start) + (bpb * SPB) / 2 - OFF : su;
+        keep(sf.put(name, rx, 0, M.ink, R.strip), rx, 0.6); continue;
+      }
+      // a pair of eighths on one beat shares a beam; any other eighth has a flag
+      const nx = evs[i + 1], pair = e.durCode === 'e' && nx && !nx.rest && nx.durCode === 'e' && Math.floor(e.start + 1e-9) === Math.floor(nx.start + 1e-9) && e.start % 1 < 1e-9;
+      const kind = e.durCode === 'w' ? 'w' : e.durCode === 'H' || e.durCode === 'h' ? 'h' : 'q';
+      const mat = inkLit(), p = pOf(e), dot = e.durCode === 'H' || e.durCode === 'Q';
+      if (pair) {
+        const p2 = pOf(nx), dir = (p + p2) / 2 < 2 ? 1 : -1, su2 = suOf(nx.start), mat2 = inkLit();
+        const a = wn(e, su, 'q', mat, dir), b2 = wn(nx, su2, 'q', mat2, dir);
+        // (writeNote drew each a stem 3.3 long; the beam joins their ends, so the nearer note's stem is lengthened)
+        const end = dir > 0 ? Math.max(p, p2) + 3.4 : Math.min(p, p2) - 3.4, sx = dir > 0 ? 0.57 : -0.57;
+        [[a, p, mat], [b2, p2, mat2]].forEach(([n, pp, m]) => { n.children.slice(1).forEach((c) => n.remove(c)); const len = Math.abs(end - pp) - 0.1; add(n, box(0.13, len, 0.12), m, sx, dir * (0.1 + len / 2), 0, { cast: false }); });
+        add(a, box(su2 - su + 0.13, 0.5, 0.12), mat, sx + (su2 - su) / 2, end - p - dir * 0.25, 0, { cast: false });
+        keep(a, su); keep(b2, su2);
+        R.notes.push({ e, g: a, mat }, { e: nx, g: b2, mat: mat2 });
+        fingerAt(R, L, e, su, showAll); fingerAt(R, L, nx, su2, showAll);
+        i++; continue;
+      }
+      const dir = p < 2 ? 1 : -1, n = wn(e, su, kind, mat, dir);
+      if (e.durCode === 'e') add(n, gly(dir > 0 ? 'flagUp' : 'flagDown')[0], mat, 0, 0, 0, { cast: false });
+      if (dot) add(n, gly('dot')[0], mat, 1.2, Number.isInteger(p) ? 0.5 : 0, 0, { cast: false });
+      keep(n, su); R.notes.push({ e, g: n, mat });
+      fingerAt(R, L, e, su, showAll);
+    }
+    R.end = suOf(L.totalBeats) + 1;
+  }
+  // the finger to play a note with, over the staff (every note when the lesson says so, else where the hand moves)
+  function fingerAt(R, L, e, su, all) {
+    if (!e.finger || !(all || e.fingerMarked)) return;
+    const t = text(R.strip, String(e.finger), R.sf.X(su), R.sf.Y(7.2), 0.01, { height: 0.2, face: CINZEL_B, color: C.ember });
+    R.items.push({ g: t, su, w: 0.3 });
+  }
+  // the music shows only between the key signature and the stand's right edge
+  function scrollTo(R, sc) {
+    R.scroll = sc; R.strip.position.x = -sc * U * R.sf.k;
+    for (const it of R.items) { const x = it.su - sc; it.g.visible = x - it.w > R.head && x + it.w < R.len - 0.2; }
+  }
+  const rest0 = (R) => OFF - (R.head + 1.5);          // the scroll that shows the first note just after the key signature
+
+  // ---------------------------------------------------------------- the keyboard
+  const R_ = () => RP[st.sub && st.sub.gi];
+  function placeKeys(R, e) {
+    const c = S.camera, g = R.kb, th = Math.tan(c.fov * Math.PI / 360) / c.zoom, near = 4.5, d = near / (2 * th * c.aspect), k = 0.975 * near / R.kbW;
+    c.updateMatrixWorld(); g.parent.updateWorldMatrix(true, false);
+    const foot = Math.min(...R.foot.map((p) => g.parent.localToWorld(p.clone()).project(c).y)) - 0.02;
+    P.top = (1 - foot) / 2;   // the keyboard's top edge, as a share of the picture's height from its top
+    g.position.copy(g.parent.worldToLocal(c.localToWorld(new THREE.Vector3(0, foot * d * th - 0.2 * k - (1 - e) * 1.8, -d))));
+    g.quaternion.copy(g.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(c.getWorldQuaternion(new THREE.Quaternion()))); g.scale.setScalar(k);
+  }
+  // light a key: c the colour, until t (scene time)
+  function lightKey(R, m, c, dur = 0.35) { const k = R.keys[m]; if (!k) return; tintTo(k.mat, c); k.lit = G.t + dur; k.litC = c; set(k.mat, 1); }
+
+  // ---------------------------------------------------------------- the islands
+  P.setup = (gi) => {
+    const R = RP[gi], L = st.seqs[gi === 10 ? 'pianoA' : 'pianoB'][st.q];
+    if (!L) { say('This island has no lesson.'); return; }
+    draw(R, L); R.kb.visible = true; R.up = 0; R.upAt = G.t;
+    for (const m in R.keys) { const k = R.keys[m]; k.down = 0; k.lit = 0; set(k.mat, 0); }
+    st.sub = { kind: 'piano', gi, L, perform: gi === 11, phase: 'ready', idx: 0, wrong: 0, best: 0 };
+    R.notes.forEach((n) => { tintTo(n.mat, C.lit); set(n.mat, 0); });
+    scrollTo(R, rest0(R)); R.playhead.visible = gi === 11; R.playhead.position.x = R.sf.X(R.head + 1.5);
+    midi();
+    if (gi === 10) startPractice(); else say(`${L.l.tip} Choose Play to count in, then play in time. Listen to hear it first.`);
+  };
+  // Practice: the next note glows; the music moves on only when its key is played
+  function startPractice() {
+    const s = st.sub, R = R_(); s.phase = 'play'; s.idx = 0; s.wrong = 0;
+    R.notes.forEach((n) => { tintTo(n.mat, C.lit); set(n.mat, 0); });
+    say(`${s.L.l.tip} Play each glowing note on the keyboard; the music waits for you.`);
+    aim();
+  }
+  function aim() {
+    const s = st.sub, R = R_(), n = R.notes[s.idx]; if (!n) return;
+    tintTo(n.mat, C.lit); set(n.mat, 1); s.wrong = 0;
+    s.scrollTo = Math.max(rest0(R), suOf(n.e.start) - (R.head + 5));
+  }
+  function practiceKey(m) {
+    const s = st.sub, R = R_(), n = R.notes[s.idx]; if (!n) return;
+    if (m === n.e.midi) {
+      tintTo(n.mat, C.good); set(n.mat, 1); lightKey(R, m, C.good);
+      s.idx++;
+      if (s.idx >= R.notes.length) {
+        s.phase = 'result'; st.stopRes[st.stop] = true; snd.right();
+        say(`Well played! That is all of ${s.L.l.title}. Next, the Perform island plays it in time.`, 'good');
+        return;
+      }
+      aim();
+    } else {
+      s.wrong++; lightKey(R, m, C.bad);
+      const up = n.e.midi > m;
+      say(`That was ${nameOf(m)}. The note is ${up ? 'higher' : 'lower'}: look ${up ? 'right' : 'left'} on the keyboard.${s.wrong >= 2 ? ` It is ${label(n.e)}, the glowing key${n.e.finger ? `, finger ${n.e.finger}` : ''}.` : ''}`, 'bad');
+      if (s.wrong >= 2) lightKey(R, n.e.midi, C.lit, 1.2);
+    }
+  }
+  // Perform and Listen: the music plays from a count-in bar, at the chosen tempo
+  function run(listen) {
+    const s = st.sub; if (!s || s.phase === 'count' || s.phase === 'perform' || s.phase === 'listen') return;
+    const R = R_(); audio();
+    const bpm = TEMPI[tempo][1], beat = 60 / bpm, cin = s.L.beatsPerBar, t0 = now() + 0.35, ts = t0 + cin * beat;
+    Object.assign(s, { scrollTo: null, phase: listen ? 'listen' : 'count', listen, beat, ts, t0, cin, hit: R.notes.map(() => false), gone: R.notes.map(() => false), stray: 0 });
+    R.notes.forEach((n) => { tintTo(n.mat, C.lit); set(n.mat, 0); });
+    for (let b = 0; b < cin; b++) snd.play('tock', { gain: 0.55, f: b === 0 ? 1250 : 940 }, t0 + b * beat);
+    for (let b = 0; b < s.L.totalBeats; b++) { const one = b % cin === 0; snd.play('tock', { gain: one ? 0.34 : 0.24, f: one ? 1100 : 880 }, ts + b * beat); }
+    if (listen) R.notes.forEach((n) => piano(n.e.midi, n.e.dur * beat * 0.95, 0.2, ts + n.e.start * beat));
+    say(listen ? 'Listen, and watch the keys…' : `Count in: ${Array.from({ length: cin }, (_, k) => k + 1).join(', ')}… then play each note as it reaches the gold line.`);
+  }
+  function performKey(m, beatNow) {
+    const s = st.sub, R = R_();
+    if (s.phase !== 'perform' && s.phase !== 'count') return;
+    if (beatNow < -0.5) return;                        // still counting in
+    // the nearest note not yet played, of this key, within half a beat
+    let bj = -1, be = 1e9;
+    R.notes.forEach((n, j) => { const e = beatNow - n.e.start; if (!s.hit[j] && !s.gone[j] && n.e.midi === m && Math.abs(e) <= 0.5 && Math.abs(e) < Math.abs(be)) { be = e; bj = j; } });
+    if (bj >= 0) { s.hit[bj] = true; const n = R.notes[bj]; tintTo(n.mat, C.good); set(n.mat, 1); lightKey(R, m, C.good); }
+    else { s.stray++; lightKey(R, m, C.bad); }
+  }
+  function grade() {
+    const s = st.sub, R = R_(), N = R.notes.length, hits = s.hit.filter(Boolean).length;
+    const pct = Math.max(0, Math.round(100 * (hits - 0.5 * s.stray) / N)), stars = pct >= 95 ? 3 : pct >= 80 ? 2 : pct >= 60 ? 1 : 0;
+    s.phase = 'result'; s.best = Math.max(s.best, pct); s.scrollTo = rest0(R);   // (back to the start, to show what was right and wrong)
+    E.mark(s.best / 100); st.stopRes[st.stop] = s.best >= 60;
+    R.notes.forEach((n, j) => { tintTo(n.mat, s.hit[j] ? C.good : C.bad); set(n.mat, 1); });
+    stars ? snd.right() : snd.wrong();
+    say(`${pct}%: ${hits} of ${N} notes in time${s.stray ? `, ${s.stray} stray key${s.stray > 1 ? 's' : ''}` : ''}. ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}${stars ? '' : ' 60% earns a star: play it again.'}`, stars ? 'good' : 'bad');
+  }
+  P.press = (m, stamp) => {
+    const s = st.sub; if (!s || s.kind !== 'piano') return;
+    const R = R_(); audio(); piano(m, 0.9, 0.2);
+    const k = R.keys[m]; if (k) k.down = 1;
+    if (s.phase === 'play') practiceKey(m);
+    else if (s.phase === 'count' || s.phase === 'perform') {
+      const late = stamp ? (performance.now() - stamp) / 1000 : 0, tt = now() - heard() - (late > 0 && late < 1 ? late : 0);
+      performKey(m, (tt - s.ts) / s.beat);
+    } else lightKey(R, m, '#ffd27a', 0.25);
+  };
+  // ---------------------------------------------------------------- each frame
+  P.frame = () => {
+    const s = st.sub, on = G.mode === 'play' && s && s.kind === 'piano';
+    [10, 11].forEach((gi) => { const R = RP[gi]; if (R && R.kb) R.kb.visible = !!(on && s.gi === gi); });
+    if (!on) return;
+    const R = R_(); R.up = Math.min(1, (G.t - R.upAt) / 0.7);
+    const u = R.up, b = 1.4, e = 1 + (b + 1) * Math.pow(u - 1, 3) + b * Math.pow(u - 1, 2); placeKeys(R, e);
+    // keys go down when pressed and fade back from their colour
+    for (const m in R.keys) {
+      const k = R.keys[m]; k.down = Math.max(0, k.down - 0.12); k.k.position.z = (k.white ? 0 : 0.1) - 0.06 * k.down; k.k.rotation.x = 0.06 * k.down;
+      if (k.lit && G.t > k.lit) { set(k.mat, Math.max(0, k.mat.userData.g - 0.12)); if (k.mat.userData.g <= 0) k.lit = 0; }
+    }
+    if (s.phase === 'count' || s.phase === 'perform' || s.phase === 'listen') {
+      const bn = (now() - heard() - s.ts) / s.beat;
+      scrollTo(R, Math.max(rest0(R), suOf(bn) - (R.head + 1.5)));   // (the first note waits on the gold line through the count-in)
+      if (s.phase === 'count' && bn >= -0.5) { s.phase = 'perform'; say('Play!'); }
+      if (s.listen) R.notes.forEach((n) => { const lit = bn >= n.e.start && bn < n.e.start + n.e.dur * 0.95; if (lit && !n.on) { set(n.mat, 1); lightKey(R, n.e.midi, '#ffd27a', n.e.dur * s.beat * 0.9); R.keys[n.e.midi].down = 1; } else if (!lit && n.on) set(n.mat, 0); n.on = lit; });
+      else R.notes.forEach((n, j) => { if (!s.hit[j] && !s.gone[j] && bn > n.e.start + 0.5) { s.gone[j] = true; tintTo(n.mat, C.bad); set(n.mat, 1); } });
+      if (bn > s.L.totalBeats + 0.4) {
+        if (s.listen) { s.phase = s.gi === 10 ? 'play' : 'ready'; R.notes.forEach((n) => { n.on = false; set(n.mat, 0); }); scrollTo(R, rest0(R)); if (s.gi === 10) { s.idx = 0; aim(); say('Your turn: play each glowing note.'); } else say('Your turn: choose Play to count in.'); }
+        else grade();
+      }
+    } else if (s.scrollTo != null) { const sc = R.scroll + (s.scrollTo - R.scroll) * 0.12; scrollTo(R, Math.abs(sc - s.scrollTo) < 0.01 ? s.scrollTo : sc); }
+  };
+  // the buttons down the right (realm-play.js, drawHud)
+  P.buttons = () => {
+    const s = st.sub, busy = s.phase === 'count' || s.phase === 'perform' || s.phase === 'listen';
+    const T = { label: `Tempo: ${TEMPI[tempo][0]} ${TEMPI[tempo][1]}`, off: busy, fn: () => { tempo = (tempo + 1) % TEMPI.length; saved.pianoBpm = TEMPI[tempo][1]; persist(); } };
+    if (!s.perform) return s.phase === 'result' ? [{ label: 'Next island', fn: E.finishStop }, { label: 'Practice again', fn: startPractice }]
+      : [{ label: 'Listen', fn: () => run(true), off: busy }, { label: 'Start over', fn: startPractice, off: busy }, T];
+    return s.phase === 'result' ? [{ label: 'Next island', fn: E.finishStop }, { label: 'Play again', fn: () => run(false) }, T]
+      : [{ label: 'Play', fn: () => run(false), off: busy }, { label: 'Listen', fn: () => run(true), off: busy }, T];
+  };
+  // the computer's keyboard (as in piano-quest): A S D F G H J K L ; ' are the white keys from Middle C, W E T Y U O P ] the black
+  // keys, and Z X C are A, B♭ and B below Middle C. Space or Enter plays (Perform) or goes on when a lesson is done.
+  const QWERTY = { a: 60, s: 62, d: 64, f: 65, g: 67, h: 69, j: 71, k: 72, l: 74, ';': 76, "'": 77, w: 61, e: 63, t: 66, y: 68, u: 70, o: 73, p: 75, ']': 78, z: 57, x: 58, c: 59 };
+  P.key = (ev) => {
+    const s = st.sub, k = ev.key.toLowerCase();
+    if (ev.repeat) return;
+    if (QWERTY[k] != null) { ev.preventDefault(); P.press(QWERTY[k], ev.timeStamp); return; }
+    if (k === 'enter' || k === ' ') { ev.preventDefault(); if (s.phase === 'result') E.finishStop(); else if (s.perform && s.phase === 'ready') run(false); }
+  };
+  // a MIDI keyboard, where the browser has Web MIDI (asked for once, on the first piano island)
+  let midiAsked = false;
+  function midi() {
+    if (midiAsked || !navigator.requestMIDIAccess) return; midiAsked = true;
+    navigator.requestMIDIAccess().then((acc) => {
+      const hook = (inp) => { inp.onmidimessage = (m) => { const [st0, note, vel] = m.data; if ((st0 & 0xf0) === 0x90 && vel > 0 && note >= 57 && note <= 81) P.press(note, m.timeStamp); }; };
+      acc.inputs.forEach(hook); acc.onstatechange = (e) => { if (e.port.type === 'input' && e.port.state === 'connected') hook(e.port); };
+    }).catch(() => {});
+  }
+  return P;
+}
+
 // ================================================================ the game: rules, sound, input and the painted HUD
 function createGame(E) {
-  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump } = E;
+  const { G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, RP, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, gly, text, clear, pickable, picks, add, group, box, cylZ, M, C, U, PY, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump } = E;
   const LET = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 }, SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   const parseNote = (n) => { const m = /^([A-G])(#|b)?(-?\d)$/.exec(n), acc = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0, oct = +m[3];
     return { name: n, letter: m[1], acc, oct, step: LET[m[1]] + 7 * oct, midi: 12 * (oct + 1) + SEMI[m[1]] + acc }; };
@@ -6857,7 +7232,10 @@ function createGame(E) {
     right: () => { const u = st.sub; sig('onRight', st.stop, { note: u && u.n ? concert(u.n) : null, written: u && u.n ? u.n.name : null, term: u && u.kind === 'terms' ? TERMS[u.ti] : null, kind: u && u.kind }); snd.play('ding', { gain: 0.32, f: 'Bb5' }); snd.play('ding', { gain: 0.22, f: 'F6' }, now() + 0.08); },
     wrong: () => { sig('onWrong', st.stop); snd.play('thud', { gain: 0.4, f: 120 }); kit && kit.tone(now(), { f: 'D3', type: 'triangle', dur: 0.4, gain: 0.08, filter: 'lowpass', f2: 900 }); },
   };
-  if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });   // the scenery may make sounds of its own
+  if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });
+  // Piano Adventures' Practice and Perform islands (src/piano.js)
+  const PIA = pianoPlay({ RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, text, CINZEL, CINZEL_B, saved, persist,
+    mark: (c) => mark(c), finishStop: () => finishStop() });   // the scenery may make sounds of its own
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
   function ambient() {
@@ -6890,8 +7268,8 @@ function createGame(E) {
   // no fingering chart) leaves that island to the game's own. Each backend question's answer is saved with the climb (the state) and
   // the level's snapshot: one entry per island that has a backend question, in climb order; the level is complete when all are answered.
   const BK = { on: false, anon: false, noInst: false, climb: 0, asks: 0, qs: null, types: [], resume: null };   // anon: questions with no student (nothing is saved)
-  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', window.LEGACY_KEY_CLIMB ? 'name_keysigs' : 'keysig_effect', 'read_solfege', 'read_intervals', null, 'name_keysigs'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
-  const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys', 'solfege', 'intervals', null, 'namekey'];
+  const KINDS = ['read_rhythms', 'play_notes', 'write_notes', 'read_notes', 'terms_and_symbols', window.LEGACY_KEY_CLIMB ? 'name_keysigs' : 'keysig_effect', 'read_solfege', 'read_intervals', null, 'name_keysigs', 'piano_practice', 'piano_perform'];   // the backend's question type for each game, in GAMES order (none for a Coming soon island)
+  const SEQ = [null, 'finger', 'write', 'read', 'terms', 'keys', 'solfege', 'intervals', null, 'namekey', 'pianoA', 'pianoB'];
   const STUCK = !!window.HOLD;   // the page can't play this level at all (stages.js, realm-game.js): keep its reason on the title
   const TERM_ALIAS = { double_bar: 'Double bar line', breath: 'Breath mark', pickup: 'Pick-up note', da_capo_al_fine: 'D.C. al Fine' };
   const flat = (x) => String(x).toLowerCase().replace(/[^a-z]/g, '');
@@ -6941,6 +7319,7 @@ function createGame(E) {
       if (g === 4) return termOf(q.term);
       if (g === 5 || g === 9) return Number.isInteger(q.signature) && Math.abs(q.signature) <= 7 && (g === 5 && !window.LEGACY_KEY_CLIMB || q.mode === 'major' || q.mode === 'minor') && q.clef in KEYPOS ? { sig: q.signature, mode: q.mode, clef: q.clef } : null;
       if (g === 6 || g === 7) return quizOf(g, q);
+      if (g === 10 || g === 11) return PIA.lesson(q);
       // the backend writes sharps as Fs4; flats already come as Bb4
       const n = noteOf(q.note);
       return g === 1 && !canFinger(n) ? null : n;
@@ -6977,7 +7356,7 @@ function createGame(E) {
         st.stopRes[j] = r;
         const m = st.stopMarks[j], t = st.tallies[gameOf(j)], saved = Array.isArray(rs.marks) && rs.marks[j];
         if (saved && Number.isFinite(saved.c) && Number.isFinite(saved.n) && saved.n > 0 && saved.c >= 0 && saved.c <= saved.n) { m.c = saved.c / saved.n; m.n = 1; }   // (older climbs counted every rhythm note)
-        else { m.c = r ? 1 : 0; m.n = 1; } // Older saved climbs contain only correct/incorrect results.
+        else if (!GAMES[gameOf(j)].unscored) { m.c = r ? 1 : 0; m.n = 1; } // Older saved climbs contain only correct/incorrect results.
         t.c += m.c; t.n += m.n; st.reach = Math.max(st.reach, j);
       });
       LINK.tell('Picked up the saved climb where it stopped.');
@@ -7074,7 +7453,7 @@ function createGame(E) {
       for (let j = 0; j < NS; j++) {
         const b = Array.isArray(c.best) ? c.best[j] : null, m = Array.isArray(c.marks) ? c.marks[j] : null, r = c.results[j];
         if (b && b.c >= 0 && b.c <= 1) was[j] = { c: +b.c, ok: !!b.ok };
-        else if (r != null) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
+        else if (r != null && !GAMES[gameOf(j)].unscored) was[j] = { c: m && m.n > 0 && m.c >= 0 && m.c <= m.n ? m.c / m.n : r ? 1 : 0, ok: !!r };   // (climbs saved before v47 have no best)
       }
     } else if (!c) {
       // a playthrough that kept only the level's outcomes (see restoreLevelSummary)
@@ -7189,7 +7568,7 @@ function createGame(E) {
     st.events = []; st.fly = null; st.sub = null; say('');
     st.tallies = GAMES.map(() => ({ c: 0, n: 0 })); st.skipped = GAMES.map(() => false); st.stopRes = new Array(NS).fill(null); st.stop = 0;
     st.stopMarks = Array.from({ length: NS }, () => ({ c: 0, n: 0 })); st.reach = 0;
-    st.seqs = { finger: [], write: [], read: [], terms: [], keys: [], solfege: [], intervals: [], namekey: [] }; st.rhythmPrev = '';   // filled from the backend (fromBackend)
+    st.seqs = { finger: [], write: [], read: [], terms: [], keys: [], solfege: [], intervals: [], namekey: [], pianoA: [], pianoB: [] }; st.rhythmPrev = '';   // filled from the backend (fromBackend)
     st.rhy = []; st.bq = GAMES.map(() => []); st.began = new Set(); BK.climb++;
     G.doneAt = new Array(NS).fill(-1); G.endTau = -1; G.finAt = null; G.summaryFade = 0; G.summitFinished = false;
     resetTiles(); PLAYED.forEach((g, k) => placeProps(g, k));
@@ -7310,7 +7689,7 @@ function createGame(E) {
     G.mode = 'play'; G.island = j; G.tau = hold(j); st.stop = j; st.q = lapOf(j); st.captionAt = G.t; say('');
     st.reach = Math.max(st.reach, j); st.began.add(j); histAt(j); playing(j);
     wispTo(restOf(j), 0.6, 0.2); sig('onStop', j);
-    if (GAMES[g].soon) setupSoon(); else [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys, setupQuiz, setupQuiz, null, setupNameKey][g]();
+    if (GAMES[g].soon) setupSoon(); else [setupRhythm, setupFinger, setupWrite, setupRead, setupTerms, setupKeys, setupQuiz, setupQuiz, null, setupNameKey, () => PIA.setup(10), () => PIA.setup(11)][g]();
   }
   // back (or forward again) to an island already reached: a finished dot, a swipe, or the browser's back gesture.
   // The island is played again, and its new answer replaces the old one in the score.
@@ -8248,7 +8627,7 @@ function createGame(E) {
     WS.free = false; WS.pos.copy(k ? P[k - 1].pos : s.from).lerp(p.pos, e); WS.pos.y += p.lift * Math.sin(e * Math.PI);
   }
   function frame(t) {
-    G.t = t; pair.g = t; pair.a = AC ? now() : null; ambient(); moveKeys();
+    G.t = t; pair.g = t; pair.a = AC ? now() : null; ambient(); moveKeys(); PIA.frame();
     { const s = st.sub; if (s && s.kind === 'rhythm' && s.path && (s.phase === 'count' || s.phase === 'tap' || s.phase === 'listen')) wispOnBeat(s); }
     for (let i = 0; i < st.events.length; i++) { const e = st.events[i]; if (t >= e.t) { st.events.splice(i--, 1); e.fn(); } }
     if (st.fly) {
@@ -8303,6 +8682,7 @@ function createGame(E) {
     else if (p.kind === 'signote') touchSigNote(p.k);
     else if (p.kind === 'key') pickKey(p.k);
     else if (p.kind === 'quiz') pickQuiz(p.k);
+    else if (p.kind === 'pkey') PIA.press(p.midi, stamp);
   }
   function keydown(e) {
     const s = st.sub, k = e.key;
@@ -8325,6 +8705,7 @@ function createGame(E) {
     else if (s.kind === 'namekey' && /^[1-4]$/.test(k)) pickKey(+k - 1);
     else if (s.kind === 'quiz' && /^[1-5]$/.test(k)) pickQuiz(+k - 1);
     else if (s.kind === 'soon' && k === 'Enter') { e.preventDefault(); finishStop(); }
+    else if (s.kind === 'piano') PIA.key(e);
   }
 
   // ---------------------------------------------------------------- the painted HUD (on the stage's overlay layer)
@@ -8395,7 +8776,7 @@ function createGame(E) {
     const strip = (text, big, alpha) => {
       if (alpha <= 0) return;
       ctx.globalAlpha = alpha;
-      const px = H * 0.042, y = H * 0.925;
+      const px = H * 0.042, y = G.mode === 'play' && st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.05) : H * 0.925;   // (above the piano's keyboard)
       ctx.font = `700 ${px}px ${FONT_TEXT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + px * 1.5;
       scroll(W / 2 - w / 2, y - px * 0.92, w, px * 1.84, C.parch, '#8a6a2a'); ctx.fillStyle = C.ink; ctx.fillText(text, W / 2, y + px * 0.04);
@@ -8444,7 +8825,7 @@ function createGame(E) {
       {
         // one dot per island, a row for each climb of the games (one column per game), sized for a fingertip;
         // any island already reached can be touched to go back to it
-        const SP = H * 0.068, R0 = H * 0.02, gx = H * 0.075, gy = H * 0.14;
+        const SP = H * Math.min(0.068, 0.6 / ROUNDS), R0 = SP * 0.29, gx = H * 0.075, gy = H * 0.14;
         ctx.fillStyle = HUD.panel; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS, SP * 0.3); else ctx.rect(gx - SP * 0.5, gy - SP * 0.5, SP * NP, SP * ROUNDS); ctx.fill();
         const current = displayStop();
         for (let k = 0; k < NS; k++) {
@@ -8456,7 +8837,7 @@ function createGame(E) {
         // island caption on arrival, then the game's own words at the bottom
         const ca = Math.min(K.seg(t, st.captionAt, st.captionAt + 0.3), 1 - K.seg(t, st.captionAt + 2.4, st.captionAt + 2.7));
         strip(`${GAMES[gameOf(G.island)].line} · ${lapOf(G.island) + 1} of ${roundsOf(gameOf(G.island))}`, null, ca);
-        if (ca <= 0 && st.msg) ribbon(st.msg, H * 0.93, H * 0.03, W * 0.7, st.msgKind);
+        if (ca <= 0 && st.msg) ribbon(st.msg, st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.045) : H * 0.93, H * 0.03, W * 0.7, st.msgKind);   // (the piano's keyboard fills the bottom)
         const s = st.sub, col = (list) => list.forEach((b, k) => row([b], H * (0.07 + k * 0.08), W * 0.895));
         if (s && s.kind === 'rhythm') {
           const busy = s.phase !== 'ready' && s.phase !== 'result';
@@ -8470,6 +8851,8 @@ function createGame(E) {
           col([{ label: 'Check', fn: checkWrite, off: s.locked }]);
         } else if (s && s.kind === 'keys') {
           col([{ label: 'Check', fn: checkKeys, off: s.locked }]);
+        } else if (s && s.kind === 'piano') {
+          col(PIA.buttons());
         } else if (s && s.kind === 'soon') {
           col([{ label: st.stop < NS - 1 ? 'Next island' : 'Finish', fn: finishStop }]);
         }
@@ -8625,7 +9008,7 @@ function showRealmMap(stage, instSel) {
     P.forEach(([x, y], i) => { const X = x * W0, Y = y * H0; if (!i) ctx.moveTo(X, Y); else { const [px, py] = P[i - 1]; ctx.quadraticCurveTo((px + x) / 2 * W0 + (i % 4 === 0 ? (x > 0.5 ? 140 : -140) : 0), ((py + y) / 2) * H0 + (i % 4 === 0 ? 0 : 40 * (i % 2 ? 1 : -1)), X, Y); } });
     ctx.stroke(); ctx.restore();
     // the title
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.font = `700 64px ${FONT_TITLE}`; ctx.fillText('Music Adventures', W0 / 2, 64);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = CLAYED ? '#253677' : '#3a2070'; ctx.font = `700 64px ${FONT_TITLE}`; ctx.fillText('Piano Adventures', W0 / 2, 64);
     ctx.font = `${CLAYED ? 600 : 700} 28px ${FONT_TEXT}`; ctx.fillStyle = '#6a4a2a'; ctx.fillText([who, course, course || who ? 'choose a chapter' : 'Choose a chapter'].filter(Boolean).join(' · '), W0 / 2, 116);
     // the landmarks
     list.forEach((ch, i) => {
