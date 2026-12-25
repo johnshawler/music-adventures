@@ -81,7 +81,7 @@ function createGame(E) {
     marimba: (n, dur, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, type: 'sine', dur: 0.6, gain: 0.06, a: 0.002, bus: 'music', verb: 0.35 }); kit.tone(t, { f: f * 3.9, type: 'sine', dur: 0.12, gain: 0.012, a: 0.001, bus: 'music', verb: 0.3 }); },
     bellv: (n, dur, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, type: 'sine', dur: dur + 1.6, gain: 0.04, a: 0.002, bus: 'music', verb: 0.6 }); kit.tone(t, { f: f * 2.76, type: 'sine', dur: 0.9, gain: 0.01, a: 0.002, bus: 'music', verb: 0.6 }); kit.tone(t, { f: f * 5.4, type: 'sine', dur: 0.4, gain: 0.005, a: 0.001, bus: 'music', verb: 0.6 }); },
     drip: (t = now()) => { if (!kit) return; const f0 = 700 + Math.random() * 600; kit.tone(t, { f: [[0, f0], [0.06, f0 * 2.2]], type: 'sine', dur: 0.09, gain: 0.03, a: 0.002, verb: 0.75, pan: 0.7 - Math.random() * 1.4 }); },
-    thunder: (t = now(), g = 1) => { if (!kit) return; kit.noise(t, { dur: 3.2, color: 'brown', filter: 'lowpass', f: [[0, 900], [3.2, 120]], gain: 0.16 * g, a: 0.02, verb: 0.5, pan: 0.6 - Math.random() * 1.2 }); kit.noise(t, { dur: 0.25, color: 'pink', filter: 'highpass', f: 1500, gain: 0.08 * g, a: 0.002 }); },
+    thunder: (t = now(), g = 1) => { if (!kit || !soundOn || document.hidden) return; kit.noise(t, { dur: 3.2, color: 'brown', filter: 'lowpass', f: [[0, 900], [3.2, 120]], gain: 0.16 * g, a: 0.02, verb: 0.5, pan: 0.6 - Math.random() * 1.2 }); kit.noise(t, { dur: 0.25, color: 'pink', filter: 'highpass', f: 1500, gain: 0.08 * g, a: 0.002 }); },
     wave: (t = now()) => { if (!kit) return; const d = 3.2 + Math.random() * 1.5; kit.noise(t, { dur: d, color: 'pink', filter: 'lowpass', f: [[0, 250], [d * 0.45, 900], [d, 220]], q: 0.6, gain: 0.05, a: d * 0.45, pan: 0.6 - Math.random() * 1.2, verb: 0.3 }); },
     gull: (t = now()) => { if (!kit) return; const f0 = 1500 + Math.random() * 500, n = 1 + Math.floor(Math.random() * 3), pan = 0.8 - Math.random() * 1.6; for (let k = 0; k < n; k++) kit.tone(t + k * 0.32, { f: [[0, f0], [0.06, f0 * 1.12], [0.26, f0 * 0.72]], type: 'triangle', dur: 0.3, gain: 0.014, a: 0.01, filter: 'bandpass', f2: 1700, q: 1.4, pan, verb: 0.5 }); },
     right: () => { const u = st.sub; sig('onRight', st.stop, { note: u && u.n ? concert(u.n) : null, written: u && u.n ? u.n.name : null, term: u && u.kind === 'terms' ? TERMS[u.ti] : null, kind: u && u.kind }); snd.play('ding', { gain: 0.32, f: 'Bb5' }); snd.play('ding', { gain: 0.22, f: 'F6' }, now() + 0.08); },
@@ -91,7 +91,8 @@ function createGame(E) {
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
   function ambient() {
-    if (!kit) return;
+    // Leave the rhythm clock and already scheduled cues alone. Don't queue more beds while muted.
+    if (!kit || !soundOn || document.hidden) return;
     const n = now(), quiet = st.sub && st.sub.kind === 'rhythm' && st.sub.phase !== 'ready' && st.sub.phase !== 'result';
     if (n > ambUntil - 5) {
       // four bars at a time: the chapter's chords as a pad, and its tune (if it has one) on every other pass
@@ -802,7 +803,10 @@ function createGame(E) {
     R1.notes.forEach((n) => { tintTo(n.g.userData.mat, C.lit); set(n.g.userData.mat, 0); });
     say(tapping ? `Count in: ${[1, 2, 3, 4].slice(0, cin).join(', ')}…` : 'Listen…');
     if (R1.sig) { R1.sig.flashAt = []; R1.sig.sweep = { t0: toAmb(t0), t1: toAmb(ts + total * beat), beat }; if (!tapping) s.onsets.forEach((o) => R1.sig.flashAt.push(toAmb(ts + o * beat))); }
-    sig('onRhythm', { t0: toAmb(t0), ts: toAmb(ts), beat, cin, total, tapping, onsets: s.onsets.map((o) => toAmb(ts + o * beat)), accents: (s.accents || []).map((o) => toAmb(ts + o * beat)) });
+    // Scenery animates in scene time, but schedules sounds on the original audio timeline.
+    const audioAccents = (s.accents || []).map((o) => ts + o * beat);
+    sig('onRhythm', { audioT0: t0, audioAccents, t0: toAmb(t0), ts: toAmb(ts), beat, cin, total, tapping,
+      onsets: s.onsets.map((o) => toAmb(ts + o * beat)), accents: audioAccents.map(toAmb) });
     for (let b = 0; b < cin; b++) { snd.play('tock', { gain: 0.55, f: b === 0 ? 1250 : 940 }, t0 + b * beat); snd.chime(b === 0 ? 'Bb5' : 'F5', 0.06, t0 + b * beat); R1.stoneAt[b] = toAmb(t0 + b * beat); }
     // the metronome under the rhythm: loud enough to hear over the drum, with the first beat of each bar a little brighter
     for (let b = 0; b < total; b++) { const one = b % (s.m || METER()) === 0; snd.play('tock', { gain: one ? 0.6 : 0.48, f: one ? 1100 : 880 }, ts + b * beat); }
@@ -959,12 +963,14 @@ function createGame(E) {
     const active = G.mode === 'play' && gameOf(st.stop) === 1;
     R2.keysG.visible = active;   // a picture of an island being left keeps its own appearance
     if (R2.up < 1 && active) { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); } else if (active && R2.layout.name === 'bells') placeBells(1);   // (the camera drifts a little)
+    // Preserve the original 60 fps response for keys and the trombone slide.
+    const keyEase = 1 - Math.pow(0.6, dt * 60), slideEase = 1 - Math.pow(0.7, dt * 60);
     for (const g of R2.gems) {
       const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (g.down === to) continue;
-      g.down += (to - g.down) * 0.4; if (Math.abs(to - g.down) < 0.01) g.down = to;
+      g.down += (to - g.down) * keyEase; if (Math.abs(to - g.down) < 0.01) g.down = to;
       g.k.position.set(g.gd.x + d[0] * g.down, g.gd.y + d[1] * g.down, g.gd.z + d[2] * g.down);
     }
-    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y - R2.slide.y0 : 0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.004 ? y : p.y + (y - p.y) * 0.3; }
+    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y - R2.slide.y0 : 0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.004 ? y : p.y + (y - p.y) * slideEase; }
   }
   // the stone's pale panel, as the staff may fill it (face coordinates)
   const FINGER_WIN = [-0.88, 0.88];
@@ -1780,6 +1786,11 @@ function createGame(E) {
     // for checking a chapter's ending without climbing: jump to the top island and play the summit
     toSummit() { audio(); resetJourney(); st.stop = NS - 1; G.island = NS - 1; G.tau = hold(NS - 1); G.mode = 'play'; leaveStop(NS - 1); },
     setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); if (BK.anon) { fetchSet(); if (!(window.BACKEND && window.BACKEND.student)) anonLookup(); } toTitle(); },   // (questions for the new instrument)
+    get timingRhythm() {
+      const s = st.sub;
+      return G.mode === 'play' && !st.fly && s && s.kind === 'rhythm' &&
+        (s.phase === 'count' || s.phase === 'tap' || s.phase === 'listen');
+    },
     get inst() { return st.inst; }, setSound, get sound() { return soundOn; }, st,
   };
 }

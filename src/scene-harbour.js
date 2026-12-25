@@ -71,8 +71,9 @@ function sceneHarbour(X) {
     const ships = [];
     for (let k = 0; k < 7; k++) { const a = Math.PI + (k - 3) * 0.75, y = -6 + k * (SUM / 6.5), r = sR(y) + 13 + 4 * K.hash(k, 2); ships.push(airship(Math.sin(a) * r, y, Math.cos(a) * r, 1.3 + 0.4 * K.hash(k, 3), a + Math.PI / 2, k)); beam(scene, [Math.sin(a) * (sR(y) + 0.5), y + 3, Math.cos(a) * (sR(y) + 0.5)], [Math.sin(a) * (r - 5), y + 3.5, Math.cos(a) * (r - 5)], 0.05, T.rope); }
     for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.9, y = 4 + k * (SUM / 5), r = RAD + 26 + 10 * K.hash(k, 5); airship(Math.sin(a) * r, y, Math.cos(a) * r, 1.0, a + 0.4, k + 10); }
+    const fade = kit.sceneFade(0.04);
     anims.push((t) => {
-      wind += (windTo - wind) * 0.04;
+      wind += (windTo - wind) * fade(t);
       sails.forEach((sl, i) => { const { p, base, w, h } = sl, b = 0.55 * wind * (1 + 0.08 * Math.sin(t * 2.4 + i)); for (let v = 0; v < p.count; v++) { const x = base[v * 3], y = base[v * 3 + 1], u = 1 - (2 * x / w) ** 2, q = 1 - (2 * y / h) ** 2; p.setZ(v, b * Math.max(0, u) * (0.6 + 0.4 * Math.max(0, q)) + 0.06 * Math.sin(t * 6 + x * 3 + i) * (2 - wind) * 0.3); } p.needsUpdate = true; sl.m.geometry.computeVertexNormals(); });
       const fp = flag.geometry.attributes.position; for (let v = 0; v < fp.count; v++) { const x = fp.getX(v); fp.setZ(v, (x + 1.5) * 0.25 * Math.sin(t * 5 * Math.max(0.3, wind) - x * 2)); } fp.needsUpdate = true;
     });

@@ -67,6 +67,8 @@ button[hidden] { display: none; }
 import * as THREE from 'three';
 window.THREE = THREE;
 const params = new URLSearchParams(location.search);
+// A rendering preference only. Allow an explicit choice for comparison or desktop-mode Safari.
+const lowPower = params.get('power') === 'low' || (params.get('power') !== 'full' && /iPhone/i.test(navigator.userAgent));
 // Settings for this frontend; rebuild index.html after changing them.
 const FRONTEND = 'adventures'; // Identifier used in backend requests.
 
@@ -2909,7 +2911,11 @@ function sceneClock(X) {
   const addGear = (parent, r, n, d, mat, x, y, z, rot, dir, slow = 0.1) => { const m = add(parent, gearGeo(r, n, d), mat, x, y, z, { cast: false }); m.rotation.set(rot[0], rot[1], rot[2]); m.rotation.order = 'YXZ'; gears.push({ m, teeth: n, dir, slow, base: rot[2] }); return m; };
   // during a rhythm, the gears step one tooth per beat; otherwise they creep round
   let tick = null;
-  SIG.onRhythm = (r) => { tick = r; if (!SIG.snd) return; const off = SIG.now() - getG().t; for (let b = 0; b < r.cin + r.total; b++) SIG.snd.play('tick', { gain: 0.22, f: b < r.cin ? 5200 : 3600 }, r.t0 + b * r.beat + off); };
+  SIG.onRhythm = (r) => {
+    tick = r;
+    if (!SIG.snd) return;
+    for (let b = 0; b < r.cin + r.total; b++) SIG.snd.play('tick', { gain: 0.22, f: b < r.cin ? 5200 : 3600 }, r.audioT0 + b * r.beat);
+  };
   const tree = (parent, x, y, z, h, seed = 0) => {
     const g = group(parent, x, y, z); g.rotation.y = seed;
     if (seed % 2) { add(g, new THREE.CylinderGeometry(0.06, 0.08, h * 0.6, 6), T.iron, 0, h * 0.3, 0); const l = add(g, new THREE.SphereGeometry(0.2, 8, 6), lum('#7a5a20', '#ffd27a', 2.4), 0, h * 0.62, 0, { cast: false }); void l; }
@@ -3068,10 +3074,11 @@ function sceneDragon(X) {
     const EM = 120, emb = new THREE.InstancedMesh(OCT, T.ember, EM); emb.castShadow = false; emb.frustumCulled = false; scene.add(emb);
     // the dragon: circling the peak in arcs (slurs), settling on its nest at the summit
     const D = dragon(); dragonRef = D; let land = 0;
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
       for (let i = 0; i < EM; i++) { const a = K.hash(i, 1) * Math.PI * 2, r = 20 + 40 * K.hash(i, 2), u = (t * (0.03 + 0.03 * K.hash(i, 3)) + K.hash(i, 4)) % 1; K.place(emb, i, [Math.sin(a + u) * r, H0 + 18 + u * (SUM + 30), Math.cos(a + u) * r], [t, i, 0], 0.15 * (1 - u)); }
       emb.instanceMatrix.needsUpdate = true;
-      land += ((ending() ? 1 : 0) - land) * 0.02;
+      land += ((ending() ? 1 : 0) - land) * fade(t);
       const w = t * 0.16, R = 52 - 8 * Math.sin(t * 0.07), arc = Math.abs(Math.sin(t * 0.9)), y = SUM * 0.55 + 10 * Math.sin(t * 0.11) + 7 * arc;
       const fly = new THREE.Vector3(Math.sin(w) * R, y, Math.cos(w) * R), perch = new THREE.Vector3(0, SUM + 4.5, 0);
       D.d.position.copy(fly).lerp(perch, land);
@@ -3290,8 +3297,9 @@ function sceneHarbour(X) {
     const ships = [];
     for (let k = 0; k < 7; k++) { const a = Math.PI + (k - 3) * 0.75, y = -6 + k * (SUM / 6.5), r = sR(y) + 13 + 4 * K.hash(k, 2); ships.push(airship(Math.sin(a) * r, y, Math.cos(a) * r, 1.3 + 0.4 * K.hash(k, 3), a + Math.PI / 2, k)); beam(scene, [Math.sin(a) * (sR(y) + 0.5), y + 3, Math.cos(a) * (sR(y) + 0.5)], [Math.sin(a) * (r - 5), y + 3.5, Math.cos(a) * (r - 5)], 0.05, T.rope); }
     for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.9, y = 4 + k * (SUM / 5), r = RAD + 26 + 10 * K.hash(k, 5); airship(Math.sin(a) * r, y, Math.cos(a) * r, 1.0, a + 0.4, k + 10); }
+    const fade = kit.sceneFade(0.04);
     anims.push((t) => {
-      wind += (windTo - wind) * 0.04;
+      wind += (windTo - wind) * fade(t);
       sails.forEach((sl, i) => { const { p, base, w, h } = sl, b = 0.55 * wind * (1 + 0.08 * Math.sin(t * 2.4 + i)); for (let v = 0; v < p.count; v++) { const x = base[v * 3], y = base[v * 3 + 1], u = 1 - (2 * x / w) ** 2, q = 1 - (2 * y / h) ** 2; p.setZ(v, b * Math.max(0, u) * (0.6 + 0.4 * Math.max(0, q)) + 0.06 * Math.sin(t * 6 + x * 3 + i) * (2 - wind) * 0.3); } p.needsUpdate = true; sl.m.geometry.computeVertexNormals(); });
       const fp = flag.geometry.attributes.position; for (let v = 0; v < fp.count; v++) { const x = fp.getX(v); fp.setZ(v, (x + 1.5) * 0.25 * Math.sin(t * 5 * Math.max(0.3, wind) - x * 2)); } fp.needsUpdate = true;
     });
@@ -3565,7 +3573,17 @@ function sceneKit(X) {
       accent: accent ? (g, x, y, z, s, seed) => PIECE[accent](g, x, y, z, s * 1.4, seed) : undefined,
     };
   }
-  return { theme, PIECE, path, beam, column, bands, islet, rocklet, stepOf, cluster, tease, water, glowMat, ending, add2, ICO, OCT, CONE, UPV };
+  // The original two samples plus the final update applied each fade three times at 60 fps.
+  // Give each fade its own clock so repeated renders at the same time add no movement.
+  const sceneFade = (factor) => {
+    let last = 0;
+    return (t) => {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      return 1 - Math.pow(1 - factor, dt * 180);
+    };
+  };
+  return { sceneFade, theme, PIECE, path, beam, column, bands, islet, rocklet, stepOf, cluster, tease, water, glowMat, ending, add2, ICO, OCT, CONE, UPV };
 }
 
 // ================================================================ Chapter 3 scenery: the Lighthouse at Cloud's End
@@ -3842,8 +3860,9 @@ function sceneMine(X) {
     for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) beam(hg, [x, 0, z], [x * 0.3, 9, z * 0.3], 0.25, T.plank2);
     add(hg, new THREE.CylinderGeometry(1.2, 1.2, 0.5, 16), T.iron, 0, 9.2, 0).rotation.x = Math.PI / 2;
     add(hg, X.turfGeo(10.4, 41, 18, 0.5), T.plank, 0, 0.25, 0, { cast: false });
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
-      level += (target - level) * 0.02; const L = ending() ? 1 : level;
+      level += (target - level) * fade(t); const L = ending() ? 1 : level;
       amb.intensity = 0.12 + 0.9 * L; shaftM.opacity = 0.05 + 0.25 * L;
       lamps.forEach((l, k) => { l.scale.setScalar(1 + 0.12 * Math.sin(t * 7 + k * 1.7) * Math.sin(t * 3.1 + k)); });
     });
@@ -4009,7 +4028,10 @@ function sceneStorm(X) {
   let stormTo = 1, storm = 1;
   SIG.onStop = (j) => { stormTo = j >= NS - 3 ? 0.35 - 0.1 * (j - (NS - 3)) : 1; };
   const strikes = [];   // scene times of lightning
-  SIG.onRhythm = (r) => { r.accents.forEach((t) => strikes.push(t)); if (!SIG.snd) return; const off = SIG.now() - getG().t; r.accents.forEach((t) => SIG.snd.thunder(t + off + 0.25, 0.8)); };
+  SIG.onRhythm = (r) => {
+    r.accents.forEach((t) => strikes.push(t));
+    if (SIG.snd) r.audioAccents.forEach((t) => SIG.snd.thunder(t + 0.25, 0.8));
+  };
 
   function landmark() {
     const c = new THREE.Color(), band = bands(['#34343e', '#2a2a32', '#3e3e48'], 3.4, H0);
@@ -4035,9 +4057,10 @@ function sceneStorm(X) {
     }
     const amb = new THREE.AmbientLight('#c8d4ff', 0); scene.add(amb);
     let nextRandom = 4, last = 0, which = 0;
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
       const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
-      storm += ((ending() ? 0 : stormTo) - storm) * 0.02;
+      storm += ((ending() ? 0 : stormTo) - storm) * fade(t);
       cl.forEach((q, i) => { const a = q.a + t * q.sp; K.place(clouds, i, [Math.sin(a) * q.r, q.y + 1.5 * Math.sin(t * 0.2 + i), Math.cos(a) * q.r], [0, a, 0], [q.s * 1.5, q.s * 0.55, q.s]); });
       clouds.instanceMatrix.needsUpdate = true;
       rn.forEach((q, i) => { const y = SUM + 25 - ((q.y0 * (SUM + 60) + t * q.sp) % (SUM + 60)); K.place(rain, i, [Math.sin(q.a + 0.2 * y / 30) * q.r, y, Math.cos(q.a + 0.2 * y / 30) * q.r], [0.25, q.a, 0], storm > 0.05 ? 1 : 0.0001); });
@@ -5875,7 +5898,7 @@ function makeCharts(THREE) {
 
     build(S) {
       const { THREE, K, scene, camera } = S;
-      const Q = { sun: +(params.get('shadow') || 2048), sky: 1024 };
+      const Q = { sun: +(params.get('shadow') || (lowPower ? 1024 : 2048)), sky: 1024 };
       const TALL = S.H > S.W, FOV = TALL ? 40 : 30, tanV = Math.tan(FOV * Math.PI / 360), tanH = tanV * S.W / S.H;
       const anims = [];
       // the chapter's look: the castle world is the default; a chapter with its own scenery overrides parts of it
@@ -6716,6 +6739,8 @@ function makeCharts(THREE) {
       // ================================================================ the game
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
+      // Skip the bloom pyramid during ordinary play, retaining the finale's fade into light.
+      if (lowPower) R.bloom = 0;
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
       const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;
@@ -6851,7 +6876,7 @@ function createGame(E) {
     marimba: (n, dur, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, type: 'sine', dur: 0.6, gain: 0.06, a: 0.002, bus: 'music', verb: 0.35 }); kit.tone(t, { f: f * 3.9, type: 'sine', dur: 0.12, gain: 0.012, a: 0.001, bus: 'music', verb: 0.3 }); },
     bellv: (n, dur, t = now()) => { if (!kit) return; const f = kit.hz(n); kit.tone(t, { f, type: 'sine', dur: dur + 1.6, gain: 0.04, a: 0.002, bus: 'music', verb: 0.6 }); kit.tone(t, { f: f * 2.76, type: 'sine', dur: 0.9, gain: 0.01, a: 0.002, bus: 'music', verb: 0.6 }); kit.tone(t, { f: f * 5.4, type: 'sine', dur: 0.4, gain: 0.005, a: 0.001, bus: 'music', verb: 0.6 }); },
     drip: (t = now()) => { if (!kit) return; const f0 = 700 + Math.random() * 600; kit.tone(t, { f: [[0, f0], [0.06, f0 * 2.2]], type: 'sine', dur: 0.09, gain: 0.03, a: 0.002, verb: 0.75, pan: 0.7 - Math.random() * 1.4 }); },
-    thunder: (t = now(), g = 1) => { if (!kit) return; kit.noise(t, { dur: 3.2, color: 'brown', filter: 'lowpass', f: [[0, 900], [3.2, 120]], gain: 0.16 * g, a: 0.02, verb: 0.5, pan: 0.6 - Math.random() * 1.2 }); kit.noise(t, { dur: 0.25, color: 'pink', filter: 'highpass', f: 1500, gain: 0.08 * g, a: 0.002 }); },
+    thunder: (t = now(), g = 1) => { if (!kit || !soundOn || document.hidden) return; kit.noise(t, { dur: 3.2, color: 'brown', filter: 'lowpass', f: [[0, 900], [3.2, 120]], gain: 0.16 * g, a: 0.02, verb: 0.5, pan: 0.6 - Math.random() * 1.2 }); kit.noise(t, { dur: 0.25, color: 'pink', filter: 'highpass', f: 1500, gain: 0.08 * g, a: 0.002 }); },
     wave: (t = now()) => { if (!kit) return; const d = 3.2 + Math.random() * 1.5; kit.noise(t, { dur: d, color: 'pink', filter: 'lowpass', f: [[0, 250], [d * 0.45, 900], [d, 220]], q: 0.6, gain: 0.05, a: d * 0.45, pan: 0.6 - Math.random() * 1.2, verb: 0.3 }); },
     gull: (t = now()) => { if (!kit) return; const f0 = 1500 + Math.random() * 500, n = 1 + Math.floor(Math.random() * 3), pan = 0.8 - Math.random() * 1.6; for (let k = 0; k < n; k++) kit.tone(t + k * 0.32, { f: [[0, f0], [0.06, f0 * 1.12], [0.26, f0 * 0.72]], type: 'triangle', dur: 0.3, gain: 0.014, a: 0.01, filter: 'bandpass', f2: 1700, q: 1.4, pan, verb: 0.5 }); },
     right: () => { const u = st.sub; sig('onRight', st.stop, { note: u && u.n ? concert(u.n) : null, written: u && u.n ? u.n.name : null, term: u && u.kind === 'terms' ? TERMS[u.ti] : null, kind: u && u.kind }); snd.play('ding', { gain: 0.32, f: 'Bb5' }); snd.play('ding', { gain: 0.22, f: 'F6' }, now() + 0.08); },
@@ -6861,7 +6886,8 @@ function createGame(E) {
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
   function ambient() {
-    if (!kit) return;
+    // Leave the rhythm clock and already scheduled cues alone. Don't queue more beds while muted.
+    if (!kit || !soundOn || document.hidden) return;
     const n = now(), quiet = st.sub && st.sub.kind === 'rhythm' && st.sub.phase !== 'ready' && st.sub.phase !== 'result';
     if (n > ambUntil - 5) {
       // four bars at a time: the chapter's chords as a pad, and its tune (if it has one) on every other pass
@@ -7572,7 +7598,10 @@ function createGame(E) {
     R1.notes.forEach((n) => { tintTo(n.g.userData.mat, C.lit); set(n.g.userData.mat, 0); });
     say(tapping ? `Count in: ${[1, 2, 3, 4].slice(0, cin).join(', ')}…` : 'Listen…');
     if (R1.sig) { R1.sig.flashAt = []; R1.sig.sweep = { t0: toAmb(t0), t1: toAmb(ts + total * beat), beat }; if (!tapping) s.onsets.forEach((o) => R1.sig.flashAt.push(toAmb(ts + o * beat))); }
-    sig('onRhythm', { t0: toAmb(t0), ts: toAmb(ts), beat, cin, total, tapping, onsets: s.onsets.map((o) => toAmb(ts + o * beat)), accents: (s.accents || []).map((o) => toAmb(ts + o * beat)) });
+    // Scenery animates in scene time, but schedules sounds on the original audio timeline.
+    const audioAccents = (s.accents || []).map((o) => ts + o * beat);
+    sig('onRhythm', { audioT0: t0, audioAccents, t0: toAmb(t0), ts: toAmb(ts), beat, cin, total, tapping,
+      onsets: s.onsets.map((o) => toAmb(ts + o * beat)), accents: audioAccents.map(toAmb) });
     for (let b = 0; b < cin; b++) { snd.play('tock', { gain: 0.55, f: b === 0 ? 1250 : 940 }, t0 + b * beat); snd.chime(b === 0 ? 'Bb5' : 'F5', 0.06, t0 + b * beat); R1.stoneAt[b] = toAmb(t0 + b * beat); }
     // the metronome under the rhythm: loud enough to hear over the drum, with the first beat of each bar a little brighter
     for (let b = 0; b < total; b++) { const one = b % (s.m || METER()) === 0; snd.play('tock', { gain: one ? 0.6 : 0.48, f: one ? 1100 : 880 }, ts + b * beat); }
@@ -7729,12 +7758,14 @@ function createGame(E) {
     const active = G.mode === 'play' && gameOf(st.stop) === 1;
     R2.keysG.visible = active;   // a picture of an island being left keeps its own appearance
     if (R2.up < 1 && active) { R2.up = Math.min(1, R2.up + dt / RISE); riseTo(); } else if (active && R2.layout.name === 'bells') placeBells(1);   // (the camera drifts a little)
+    // Preserve the original 60 fps response for keys and the trombone slide.
+    const keyEase = 1 - Math.pow(0.6, dt * 60), slideEase = 1 - Math.pow(0.7, dt * 60);
     for (const g of R2.gems) {
       const d = g.gd.dn, to = g.on || g.want ? 1 : 0; if (g.down === to) continue;
-      g.down += (to - g.down) * 0.4; if (Math.abs(to - g.down) < 0.01) g.down = to;
+      g.down += (to - g.down) * keyEase; if (Math.abs(to - g.down) < 0.01) g.down = to;
       g.k.position.set(g.gd.x + d[0] * g.down, g.gd.y + d[1] * g.down, g.gd.z + d[2] * g.down);
     }
-    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y - R2.slide.y0 : 0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.004 ? y : p.y + (y - p.y) * 0.3; }
+    if (R2.slide) { const g = R2.gems.find((o) => o.want) || R2.gems.find((o) => o.on), y = g ? g.gd.y - R2.slide.y0 : 0, p = R2.slide.g.position; p.y = Math.abs(y - p.y) < 0.004 ? y : p.y + (y - p.y) * slideEase; }
   }
   // the stone's pale panel, as the staff may fill it (face coordinates)
   const FINGER_WIN = [-0.88, 0.88];
@@ -8550,6 +8581,11 @@ function createGame(E) {
     // for checking a chapter's ending without climbing: jump to the top island and play the summit
     toSummit() { audio(); resetJourney(); st.stop = NS - 1; G.island = NS - 1; G.tau = hold(NS - 1); G.mode = 'play'; leaveStop(NS - 1); },
     setInstrument(k) { st.inst = INST.find((i) => i.key === k) || st.inst; saved.inst = st.inst.key; persist(); if (BK.anon) { fetchSet(); if (!(window.BACKEND && window.BACKEND.student)) anonLookup(); } toTitle(); },   // (questions for the new instrument)
+    get timingRhythm() {
+      const s = st.sub;
+      return G.mode === 'play' && !st.fly && s && s.kind === 'rhythm' &&
+        (s.phase === 'count' || s.phase === 'tap' || s.phase === 'listen');
+    },
     get inst() { return st.inst; }, setSound, get sound() { return soundOn; }, st,
   };
 }
@@ -8655,9 +8691,9 @@ function showRealmMap(stage, instSel) {
 // ================================================================ player: one continuous loop; the picture follows the game
 const K = window.K, style = window.STYLES[window.STYLES.length - 1];
 const $ = (id) => document.getElementById(id), canvas = $('view'), noteEl = $('note'), sel = $('inst'), bSnd = $('snd'), bRestart = $('restart'), bFs = $('fs'), page = document.querySelector('.page');
-// render at the screen's own resolution (device pixels), so the picture is never stretched and soft;
-// at least 1280x720, and at most 1920x1080 so a tablet keeps a smooth frame rate
+// Keep the 720p floor for notation. Avoid scaling up with device pixel ratio on phones.
 const autoSize = () => {
+  if (lowPower) return [1280, 720];
   const el = document.querySelector('.stage'), css = el ? el.getBoundingClientRect().width : 1280, dpr = window.devicePixelRatio || 1;
   const w = Math.round(Math.min(1920, Math.max(1280, css * dpr)) / 16) * 16; return [w, w * 9 / 16];
 };
@@ -8737,16 +8773,29 @@ if (!MAP) try {
     document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
   }
 
-  let live = +(params.get('live') || 2), slow = 0, last = 0, late = 0;
+  let live = +(params.get('live') || (lowPower ? 1 : 2)), slow = 0, last = 0, late = 0;
   const t0 = performance.now();
-  const loop = () => {
+  let nextFrame = 0, interval = 0;
+  const loop = (stamp) => {
+    // Pace expensive work, never the audio clock or input. Carry fractional refresh error
+    // forward, but discard missed frames after stalls or a background trip.
+    if (lowPower) {
+      const step = 1000 / (GAME.timingRhythm ? 60 : 30);
+      // Accept a slightly early refresh without shifting the next deadline.
+      if (document.hidden || (step === interval && stamp < nextFrame - 3)) {
+        requestAnimationFrame(loop);
+        return;
+      }
+      nextFrame = (step !== interval || stamp - nextFrame >= step ? stamp : nextFrame) + step;
+      interval = step;
+    }
     const t = (performance.now() - t0) / 1000;
     GAME.frame(t);
     const a = performance.now(); S.seek(t, live);
     // a machine that cannot keep up gets fewer sub-renders per frame
     if (performance.now() - a > 40) { if (++slow > 10 && live > 1) { live--; slow = 0; } } else slow = Math.max(0, slow - 1);
     // Read Rhythms needs a quick picture: under about 35 frames a second there, it goes without edge smoothing and bloom
-    if (S.moving && !S.lean) { if (a - last > 28) { if (++late > 20) S.lean = true; } else late = Math.max(0, late - 1); }
+    if (S.moving && !S.lean && (!lowPower || GAME.timingRhythm)) { if (a - last > 28) { if (++late > 20) S.lean = true; } else late = Math.max(0, late - 1); }
     last = a;
     requestAnimationFrame(loop);
   };

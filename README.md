@@ -75,4 +75,8 @@ The bells show all 32 bars, F3 to C6, across the bottom of the picture, square t
 - Everything is on the `main` branch. To try a change before releasing it, run `python3 build.py test`: it writes `local-test.html`, the game with menus for the course, theme, test student and stage. That file stays on your computer (git ignores it); open it through a local web server.
 - `release.py` adds each released change to the [project board](https://github.com/users/johnshawler/projects/1) as Done.
 
-URL options: `?size=1920x1080` renders at a higher resolution (default 1280x720); `?shadow=4096` uses a sharper shadow map.
+Chapter rendering follows the stage's device-pixel width from 1280×720 to 1920×1080. Browsers identifying as iPhone default to 1280×720, one scene sample, a 1024×1024 sun shadow map and bloom only during the ending. They target 30 fps, rising to 60 during rhythm playback, count-in and tapping.
+
+One scene sample means one accumulation pass per frame. The normal scene render target still requests 4× MSAA for edge smoothing. The existing lean rhythm fallback can disable MSAA.
+
+Compare `?ch=1&power=low` with `?ch=1&power=full` on the same device. These select the iPhone and standard rendering defaults respectively. Explicit options such as `&size=1920x1080`, `&shadow=4096` and `&live=2` still override individual defaults. Both modes stop scheduling new ambience while muted or hidden. The audio clock still runs for rhythm timing.

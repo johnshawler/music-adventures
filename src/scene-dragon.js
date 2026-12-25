@@ -69,10 +69,11 @@ function sceneDragon(X) {
     const EM = 120, emb = new THREE.InstancedMesh(OCT, T.ember, EM); emb.castShadow = false; emb.frustumCulled = false; scene.add(emb);
     // the dragon: circling the peak in arcs (slurs), settling on its nest at the summit
     const D = dragon(); dragonRef = D; let land = 0;
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
       for (let i = 0; i < EM; i++) { const a = K.hash(i, 1) * Math.PI * 2, r = 20 + 40 * K.hash(i, 2), u = (t * (0.03 + 0.03 * K.hash(i, 3)) + K.hash(i, 4)) % 1; K.place(emb, i, [Math.sin(a + u) * r, H0 + 18 + u * (SUM + 30), Math.cos(a + u) * r], [t, i, 0], 0.15 * (1 - u)); }
       emb.instanceMatrix.needsUpdate = true;
-      land += ((ending() ? 1 : 0) - land) * 0.02;
+      land += ((ending() ? 1 : 0) - land) * fade(t);
       const w = t * 0.16, R = 52 - 8 * Math.sin(t * 0.07), arc = Math.abs(Math.sin(t * 0.9)), y = SUM * 0.55 + 10 * Math.sin(t * 0.11) + 7 * arc;
       const fly = new THREE.Vector3(Math.sin(w) * R, y, Math.cos(w) * R), perch = new THREE.Vector3(0, SUM + 4.5, 0);
       D.d.position.copy(fly).lerp(perch, land);

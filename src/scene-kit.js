@@ -121,5 +121,15 @@ function sceneKit(X) {
       accent: accent ? (g, x, y, z, s, seed) => PIECE[accent](g, x, y, z, s * 1.4, seed) : undefined,
     };
   }
-  return { theme, PIECE, path, beam, column, bands, islet, rocklet, stepOf, cluster, tease, water, glowMat, ending, add2, ICO, OCT, CONE, UPV };
+  // The original two samples plus the final update applied each fade three times at 60 fps.
+  // Give each fade its own clock so repeated renders at the same time add no movement.
+  const sceneFade = (factor) => {
+    let last = 0;
+    return (t) => {
+      const dt = Math.min(0.1, Math.max(0, t - last));
+      last = t;
+      return 1 - Math.pow(1 - factor, dt * 180);
+    };
+  };
+  return { sceneFade, theme, PIECE, path, beam, column, bands, islet, rocklet, stepOf, cluster, tease, water, glowMat, ending, add2, ICO, OCT, CONE, UPV };
 }

@@ -39,7 +39,11 @@ function sceneClock(X) {
   const addGear = (parent, r, n, d, mat, x, y, z, rot, dir, slow = 0.1) => { const m = add(parent, gearGeo(r, n, d), mat, x, y, z, { cast: false }); m.rotation.set(rot[0], rot[1], rot[2]); m.rotation.order = 'YXZ'; gears.push({ m, teeth: n, dir, slow, base: rot[2] }); return m; };
   // during a rhythm, the gears step one tooth per beat; otherwise they creep round
   let tick = null;
-  SIG.onRhythm = (r) => { tick = r; if (!SIG.snd) return; const off = SIG.now() - getG().t; for (let b = 0; b < r.cin + r.total; b++) SIG.snd.play('tick', { gain: 0.22, f: b < r.cin ? 5200 : 3600 }, r.t0 + b * r.beat + off); };
+  SIG.onRhythm = (r) => {
+    tick = r;
+    if (!SIG.snd) return;
+    for (let b = 0; b < r.cin + r.total; b++) SIG.snd.play('tick', { gain: 0.22, f: b < r.cin ? 5200 : 3600 }, r.audioT0 + b * r.beat);
+  };
   const tree = (parent, x, y, z, h, seed = 0) => {
     const g = group(parent, x, y, z); g.rotation.y = seed;
     if (seed % 2) { add(g, new THREE.CylinderGeometry(0.06, 0.08, h * 0.6, 6), T.iron, 0, h * 0.3, 0); const l = add(g, new THREE.SphereGeometry(0.2, 8, 6), lum('#7a5a20', '#ffd27a', 2.4), 0, h * 0.62, 0, { cast: false }); void l; }

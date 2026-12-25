@@ -1,9 +1,9 @@
 // ================================================================ player: one continuous loop; the picture follows the game
 const K = window.K, style = window.STYLES[window.STYLES.length - 1];
 const $ = (id) => document.getElementById(id), canvas = $('view'), noteEl = $('note'), sel = $('inst'), bSnd = $('snd'), bRestart = $('restart'), bFs = $('fs'), page = document.querySelector('.page');
-// render at the screen's own resolution (device pixels), so the picture is never stretched and soft;
-// at least 1280x720, and at most 1920x1080 so a tablet keeps a smooth frame rate
+// Keep the 720p floor for notation. Avoid scaling up with device pixel ratio on phones.
 const autoSize = () => {
+  if (lowPower) return [1280, 720];
   const el = document.querySelector('.stage'), css = el ? el.getBoundingClientRect().width : 1280, dpr = window.devicePixelRatio || 1;
   const w = Math.round(Math.min(1920, Math.max(1280, css * dpr)) / 16) * 16; return [w, w * 9 / 16];
 };
@@ -83,16 +83,29 @@ if (!MAP) try {
     document.addEventListener('fullscreenchange', syncFs); document.addEventListener('webkitfullscreenchange', syncFs);
   }
 
-  let live = +(params.get('live') || 2), slow = 0, last = 0, late = 0;
+  let live = +(params.get('live') || (lowPower ? 1 : 2)), slow = 0, last = 0, late = 0;
   const t0 = performance.now();
-  const loop = () => {
+  let nextFrame = 0, interval = 0;
+  const loop = (stamp) => {
+    // Pace expensive work, never the audio clock or input. Carry fractional refresh error
+    // forward, but discard missed frames after stalls or a background trip.
+    if (lowPower) {
+      const step = 1000 / (GAME.timingRhythm ? 60 : 30);
+      // Accept a slightly early refresh without shifting the next deadline.
+      if (document.hidden || (step === interval && stamp < nextFrame - 3)) {
+        requestAnimationFrame(loop);
+        return;
+      }
+      nextFrame = (step !== interval || stamp - nextFrame >= step ? stamp : nextFrame) + step;
+      interval = step;
+    }
     const t = (performance.now() - t0) / 1000;
     GAME.frame(t);
     const a = performance.now(); S.seek(t, live);
     // a machine that cannot keep up gets fewer sub-renders per frame
     if (performance.now() - a > 40) { if (++slow > 10 && live > 1) { live--; slow = 0; } } else slow = Math.max(0, slow - 1);
     // Read Rhythms needs a quick picture: under about 35 frames a second there, it goes without edge smoothing and bloom
-    if (S.moving && !S.lean) { if (a - last > 28) { if (++late > 20) S.lean = true; } else late = Math.max(0, late - 1); }
+    if (S.moving && !S.lean && (!lowPower || GAME.timingRhythm)) { if (a - last > 28) { if (++late > 20) S.lean = true; } else late = Math.max(0, late - 1); }
     last = a;
     requestAnimationFrame(loop);
   };

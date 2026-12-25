@@ -75,8 +75,9 @@ function sceneMine(X) {
     for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) beam(hg, [x, 0, z], [x * 0.3, 9, z * 0.3], 0.25, T.plank2);
     add(hg, new THREE.CylinderGeometry(1.2, 1.2, 0.5, 16), T.iron, 0, 9.2, 0).rotation.x = Math.PI / 2;
     add(hg, X.turfGeo(10.4, 41, 18, 0.5), T.plank, 0, 0.25, 0, { cast: false });
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
-      level += (target - level) * 0.02; const L = ending() ? 1 : level;
+      level += (target - level) * fade(t); const L = ending() ? 1 : level;
       amb.intensity = 0.12 + 0.9 * L; shaftM.opacity = 0.05 + 0.25 * L;
       lamps.forEach((l, k) => { l.scale.setScalar(1 + 0.12 * Math.sin(t * 7 + k * 1.7) * Math.sin(t * 3.1 + k)); });
     });

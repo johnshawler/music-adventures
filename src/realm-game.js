@@ -195,7 +195,7 @@
 
     build(S) {
       const { THREE, K, scene, camera } = S;
-      const Q = { sun: +(params.get('shadow') || 2048), sky: 1024 };
+      const Q = { sun: +(params.get('shadow') || (lowPower ? 1024 : 2048)), sky: 1024 };
       const TALL = S.H > S.W, FOV = TALL ? 40 : 30, tanV = Math.tan(FOV * Math.PI / 360), tanH = tanV * S.W / S.H;
       const anims = [];
       // the chapter's look: the castle world is the default; a chapter with its own scenery overrides parts of it
@@ -1036,6 +1036,8 @@
       // ================================================================ the game
       const R = S.R;
       if (CLAYED) Object.assign(R, { bloom: 0.06, bloomThreshold: 1.1, vignette: 0.26, grain: 0.014 });
+      // Skip the bloom pyramid during ordinary play, retaining the finale's fade into light.
+      if (lowPower) R.bloom = 0;
       const BASE = { vignette: R.vignette, grain: R.grain, bloom: R.bloom, ca: R.ca, sun: sun.intensity, key: key.intensity, hemi: hemi.intensity, env: scene.environmentIntensity };
       const GAME = createGame({ G, T, NS, PLAN, GAMES, PLAYED, TERMS, isl, props, placeProps, launchTiles, resetTiles, FIN, R1, R2, R3, R4, R5, R6, RK, QUIZ, tiles, S, K, THREE, set, tintTo, glowing, inkLit, note, writeNote, putClef, staff, arcOn, hairpin, text, label, clear, pickable, picks, add, group, box, cylZ, gly, M, C, U, PY, DAIS, CINZEL, CINZEL_B, wispTo, restOf, hopTo, WS, bump, LET });
       window.GAME = GAME;

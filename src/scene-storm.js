@@ -35,7 +35,10 @@ function sceneStorm(X) {
   let stormTo = 1, storm = 1;
   SIG.onStop = (j) => { stormTo = j >= NS - 3 ? 0.35 - 0.1 * (j - (NS - 3)) : 1; };
   const strikes = [];   // scene times of lightning
-  SIG.onRhythm = (r) => { r.accents.forEach((t) => strikes.push(t)); if (!SIG.snd) return; const off = SIG.now() - getG().t; r.accents.forEach((t) => SIG.snd.thunder(t + off + 0.25, 0.8)); };
+  SIG.onRhythm = (r) => {
+    r.accents.forEach((t) => strikes.push(t));
+    if (SIG.snd) r.audioAccents.forEach((t) => SIG.snd.thunder(t + 0.25, 0.8));
+  };
 
   function landmark() {
     const c = new THREE.Color(), band = bands(['#34343e', '#2a2a32', '#3e3e48'], 3.4, H0);
@@ -61,9 +64,10 @@ function sceneStorm(X) {
     }
     const amb = new THREE.AmbientLight('#c8d4ff', 0); scene.add(amb);
     let nextRandom = 4, last = 0, which = 0;
+    const fade = kit.sceneFade(0.02);
     anims.push((t) => {
       const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
-      storm += ((ending() ? 0 : stormTo) - storm) * 0.02;
+      storm += ((ending() ? 0 : stormTo) - storm) * fade(t);
       cl.forEach((q, i) => { const a = q.a + t * q.sp; K.place(clouds, i, [Math.sin(a) * q.r, q.y + 1.5 * Math.sin(t * 0.2 + i), Math.cos(a) * q.r], [0, a, 0], [q.s * 1.5, q.s * 0.55, q.s]); });
       clouds.instanceMatrix.needsUpdate = true;
       rn.forEach((q, i) => { const y = SUM + 25 - ((q.y0 * (SUM + 60) + t * q.sp) % (SUM + 60)); K.place(rain, i, [Math.sin(q.a + 0.2 * y / 30) * q.r, y, Math.cos(q.a + 0.2 * y / 30) * q.r], [0.25, q.a, 0], storm > 0.05 ? 1 : 0.0001); });

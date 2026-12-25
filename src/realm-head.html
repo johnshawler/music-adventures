@@ -59,3 +59,5 @@ button[hidden] { display: none; }
 import * as THREE from 'three';
 window.THREE = THREE;
 const params = new URLSearchParams(location.search);
+// A rendering preference only. Allow an explicit choice for comparison or desktop-mode Safari.
+const lowPower = params.get('power') === 'low' || (params.get('power') !== 'full' && /iPhone/i.test(navigator.userAgent));
