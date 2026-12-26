@@ -1,22 +1,20 @@
 // ================================================================ Piano Adventures: the course, kept in the game
 // The course backend has no piano course, so on the piano build (PIANO in src/config.js) this file stands in for
 // src/backend.js. It answers the same calls (LINK, below) from the piano lessons in src/piano-curriculum.js, which are
-// copied from johnshawler/piano-quest: four levels, one per key (C, F, G and B-flat major), and in each level every lesson
-// is played twice, first on a Practice island (out of time) and then on a Perform island (in time). Progress is saved in
+// copied from johnshawler/piano-quest, six to a chapter (PIANO_CHAPTERS, src/chapters.js), and every lesson is played twice, first on a Practice island (out of time) and then on a Perform island (in time). Progress is saved in
 // this browser only (localStorage).
 const resumeAt = (rs) => rs.results.findIndex((r, j) => r == null && (!Array.isArray(rs.asked) || rs.asked.includes(j)));
 const PIANO_TYPES = ['piano_practice', 'piano_perform'];
-const PIANO_WORLDS = window.PA.Curriculum.WORLDS;
 const PIANO_INSTRUMENT = { id: 1, key: 'piano', name: 'Piano' };
 const LINK = (() => {
-  const STORE = 'piano-adventures-climbs';
+  const STORE = 'piano-adventures-climbs-6';
   const tell = (text, bad = false) => dispatchEvent(new CustomEvent('backend', { detail: { text, bad } }));
   const structure = {
     course_id: 'piano', course_name: 'Piano Adventures',
-    levels: PIANO_WORLDS.map((w, i) => ({ level: i + 1, question_types: PIANO_TYPES.slice() })),
+    levels: PIANO_CHAPTERS.map((w, i) => ({ level: i + 1, question_types: PIANO_TYPES.slice() })),
   };
   const info = { id: 'piano', name: 'Piano Adventures', instruments: [{ id: PIANO_INSTRUMENT.id, name: PIANO_INSTRUMENT.name }], default_instrument_id: PIANO_INSTRUMENT.id, requires_instrument: 1 };
-  const world = () => PIANO_WORLDS[CH.n - 1] || null;
+  const world = () => PIANO_CHAPTERS[CH.n - 1] || null;
   const load = () => { try { const d = JSON.parse(localStorage.getItem(STORE) || '{}'); return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } };
   // a climb in progress goes on at its first unplayed island: the plan has one Practice and one Perform island per lesson
   window.BACKEND = Object.assign(window.BACKEND || {}, { getPlan: () => (world() ? { stages: 2 * world().levels.length } : null) });

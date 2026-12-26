@@ -90,11 +90,11 @@ function createGame(E) {
   if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });
   // Piano Adventures' Practice and Perform islands (src/piano.js)
   const PIA = pianoPlay({ RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, group, staff, text, CINZEL, CINZEL_B, saved, persist,
-    mark: (c) => mark(c), finishStop: () => finishStop() });   // the scenery may make sounds of its own
+    mark: (c) => mark(c), finishStop: () => finishStop(), jumpTo: (k) => jumpTo(k) });   // the scenery may make sounds of its own
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
   function ambient() {
-    if (!kit) return;
+    if (!kit || PIANO) return;   // (Piano Adventures has no background music: only the notes played, the metronome and the game's own sounds)
     const n = now(), quiet = st.sub && st.sub.kind === 'rhythm' && st.sub.phase !== 'ready' && st.sub.phase !== 'result';
     if (n > ambUntil - 5) {
       // four bars at a time: the chapter's chords as a pad, and its tune (if it has one) on every other pass

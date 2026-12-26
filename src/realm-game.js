@@ -32,8 +32,8 @@
     // Name the Key and Key Signatures each follow their own course activity.
     { key: 'name-the-key', name: 'Name the Key', line: 'Open the gate with the key that matches the signature', rounds: 3 },
     // Piano Adventures (src/piano.js): each lesson is played out of time, then in time
-    { key: 'piano-practice', name: 'Practice', line: 'Play the lesson out of time: the music waits for you', rounds: 10, unscored: true },   // (never scored)
-    { key: 'piano-perform', name: 'Perform', line: 'Play the lesson in time with the metronome', rounds: 10 },
+    { key: 'piano-practice', name: 'Practice', line: 'Play the lesson out of time: the music waits for you', rounds: 6, unscored: true },   // (never scored)
+    { key: 'piano-perform', name: 'Perform', line: 'Play the lesson in time with the metronome', rounds: 6 },
   ];
   const TERMS = ['Treble clef', 'Bass clef', 'Alto clef', 'Staff', 'Bar line', 'Double bar line', 'Measure', 'Repeat sign', 'Time signature', 'Whole note', 'Half note',
     'Quarter note', 'Whole rest', 'Half rest', 'Quarter rest', 'Sharp', 'Flat', 'Natural', 'Ledger line', 'Key signature',
@@ -381,7 +381,8 @@
         if (CLAYED) {
           // the island's name board in clay (fat letters on a slab, its number on a disc), and the star at its right end
           const sg = LAND.sign(b.g, GAMES[b.game].name, i + 1); sg.position.set(0, 4.25, 0);
-          const cm = glowing('#d8cfc2', 1.1, { glow: '#ff9a00', restGlow: '#ff9a00', rest: 0, to: '#ffc81a', tint: 1, rough: 0.55 }), star = add(sg, STAR, cm, 0.2 + sg.userData.width / 2 + 0.45, 0, 0);
+          const cm = glowing('#d8cfc2', 1.1, { glow: '#ff9a00', restGlow: '#ff9a00', rest: 0, to: '#ffc81a', tint: 1, rough: 0.55 }), star = add(sg, STAR, cm, 0.2 + sg.userData.width / 2 + 0.45, 0, 0); star.visible = !PIANO;   // (no stars in Piano Adventures)
+         
           b.g.updateMatrixWorld(true); sparks.push(star.getWorldPosition(new THREE.Vector3()));
           anims.push((t) => { const tq = CLAY.pose(t), d0 = G.doneAt[i], d = d0 < 0 ? 0 : K.seg(tq, d0, d0 + 0.14), pop = 1 + 0.6 * (d0 < 0 ? 0 : bump(tq, d0, 0.5)); sg.position.y = 4.25 + 0.03 * Math.sin(tq * 1.3 + i * 1.7); set(cm, d); star.scale.setScalar(pop); star.rotation.z = d0 < 0 ? 0 : 0.25 * Math.sin(tq * 2.4 + i); });
           return;
@@ -765,7 +766,7 @@
       }
 
       // ---- Piano Adventures: Practice and Perform, a music stand and a keyboard (src/piano.js)
-      const RP = pianoRig({ GAMES, props, restLocal, anims, add, group, box, glowing, staff, text, label, pickable, clear, gly, M, C, U, K, THREE, S, PY, PW, PH, DAIS, CINZEL, CINZEL_B });
+      const RP = pianoRig({ OCTA, GAMES, props, restLocal, anims, add, group, box, glowing, staff, text, label, pickable, clear, gly, M, C, U, K, THREE, S, PY, PW, PH, DAIS, CINZEL, CINZEL_B });
 
       // ---- games not built yet: a blank island with a Coming soon sign on two posts (one on each of their islands; it never moves)
       GAMES.forEach((x, g) => { if (x.soon) restLocal[g] = [2.75, PY + 1.2, 1.1]; });
