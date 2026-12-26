@@ -89,7 +89,7 @@ function createGame(E) {
   };
   if (R1.sig) Object.assign(R1.sig, { snd, now, toAmb: (t) => toAmb(t) });
   // Piano Adventures' Practice and Perform islands (src/piano.js)
-  const PIA = pianoPlay({ RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, text, CINZEL, CINZEL_B, saved, persist,
+  const PIA = pianoPlay({ RP, G, S, THREE, K, C, M, U, st, say, snd, audio, now, heard, add, box, gly, clear, set, tintTo, glowing, inkLit, writeNote, group, staff, text, CINZEL, CINZEL_B, saved, persist,
     mark: (c) => mark(c), finishStop: () => finishStop() });   // the scenery may make sounds of its own
   const MUS = CH.music, BAR = 240 / MUS.bpm;
   let ambWin = 0;
@@ -1614,9 +1614,9 @@ function createGame(E) {
       return h;
     };
     // buttons: small purple banners with gold lettering, laid out in a row centred on cx
-    const row = (list, cy, cx = W / 2, scale = 1) => {
+    const row = (list, cy, cx = W / 2, scale = 1, space = 1.1) => {
       const px = H * 0.034 * scale; ctx.font = `700 ${px}px ${FONT_TITLE}`;
-      const ws = list.map((b) => ctx.measureText(b.label).width + px * 1.4), gap = px * 1.1, total = ws.reduce((a, b) => a + b, 0) + gap * (list.length - 1);
+      const ws = list.map((b) => ctx.measureText(b.label).width + px * 1.4), gap = px * space, total = ws.reduce((a, b) => a + b, 0) + gap * (list.length - 1);
       let x = cx - total / 2;
       list.forEach((b, i) => {
         const w = ws[i], h = px * 1.55, y = cy - h / 2, idx = st.btns.length, hov = st.hover === idx && !b.off;
@@ -1692,7 +1692,7 @@ function createGame(E) {
         // island caption on arrival, then the game's own words at the bottom
         const ca = Math.min(K.seg(t, st.captionAt, st.captionAt + 0.3), 1 - K.seg(t, st.captionAt + 2.4, st.captionAt + 2.7));
         strip(`${GAMES[gameOf(G.island)].line} · ${lapOf(G.island) + 1} of ${roundsOf(gameOf(G.island))}`, null, ca);
-        if (ca <= 0 && st.msg) ribbon(st.msg, st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.045) : H * 0.93, H * 0.03, W * 0.7, st.msgKind);   // (the piano's keyboard fills the bottom)
+        if (ca <= 0 && st.msg) ribbon(st.msg, st.sub && st.sub.kind === 'piano' && PIA.top ? H * (PIA.top - 0.05) : H * 0.93, H * (st.sub && st.sub.kind === 'piano' ? 0.027 : 0.03), W * (st.sub && st.sub.kind === 'piano' ? 0.84 : 0.7), st.msgKind);   // (the piano's keyboard fills the bottom)
         const s = st.sub, col = (list) => list.forEach((b, k) => row([b], H * (0.07 + k * 0.08), W * 0.895));
         if (s && s.kind === 'rhythm') {
           const busy = s.phase !== 'ready' && s.phase !== 'result';
@@ -1707,7 +1707,8 @@ function createGame(E) {
         } else if (s && s.kind === 'keys') {
           col([{ label: 'Check', fn: checkKeys, off: s.locked }]);
         } else if (s && s.kind === 'piano') {
-          col(PIA.buttons());
+          // two rows at the top right, ending at the picture's edge
+          PIA.buttons().forEach((list, k) => { if (!list.length) return; const sc = 0.82, px = H * 0.034 * sc; ctx.font = `700 ${px}px ${FONT_TITLE}`; const w = list.reduce((a, b) => a + ctx.measureText(b.label).width + px * 1.4, 0) + px * 1.6 * (list.length - 1); row(list, H * (0.052 + k * 0.072), W - H * 0.035 - w / 2, sc, 1.6); });
         } else if (s && s.kind === 'soon') {
           col([{ label: st.stop < NS - 1 ? 'Next island' : 'Finish', fn: finishStop }]);
         }
